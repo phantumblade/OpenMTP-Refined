@@ -11,6 +11,15 @@ export const WHATS_NEW_ITEMS = [
   // 4.1.9
   {
     since: '4.1.9',
+    weight: 70,
+    icon: 'cookie',
+    title: 'A copy window that comes alive',
+    chip: 'A copy window that comes alive',
+    description:
+      'One big Material shape tells how the copy is going: it spins with the speed, leaves little shapes behind as it advances, waits with a pause when the phone stops or a file is already there, and bursts into a check when done. It shrinks into the pill and grows back without stretching.',
+  },
+  {
+    since: '4.1.9',
     weight: 25,
     icon: 'match_case',
     title: 'A new typeface: Allo',

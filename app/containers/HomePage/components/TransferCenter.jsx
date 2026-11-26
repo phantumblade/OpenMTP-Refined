@@ -5,7 +5,7 @@ import classNames from 'classnames';
 import Drawer from '@material-ui/core/Drawer';
 import { withStyles } from '@material-ui/core/styles';
 import M3Button from '../../../components/m3/M3Button';
-import M3LoadingIndicator from '../../../components/m3/M3LoadingIndicator';
+import TransferPillIcon from '../../../components/m3/transferHero/TransferPillIcon';
 import M3WavyProgress from '../../../components/m3/M3WavyProgress';
 import MaterialSymbol from '../../../components/m3/MaterialSymbol';
 import { formatDuration } from '../../../components/DialogBox/components/FileTransferDialog';
@@ -41,12 +41,8 @@ import { DEVICES_LABEL } from '../../../constants';
 import { DEVICE_TYPE } from '../../../enums';
 import { formatStorageSize } from '../../../helpers/diskSpace';
 import { translate } from '../../../i18n';
-import {
-  flipTransform,
-  plainRect,
-  setMorphOrigin,
-  takeMorphOrigin,
-} from '../../../helpers/sharedMorph';
+import { setMorphOrigin } from '../../../helpers/sharedMorph';
+import { pillSnapshot } from '../../../helpers/containerMorph';
 import PhotoBackupGuide from './PhotoBackupGuide';
 import M3Shape from '../../../components/m3/M3Shape';
 
@@ -127,37 +123,9 @@ class TransferCenter extends PureComponent {
     actionSetTransferCenter({ open: false });
   };
 
-  // the pill grows out of the transfer dialog it replaces
+  // the dialog's morph into the pill finds it by its data attribute
   setPill = (element) => {
-    if (!element || element === this.pill) {
-      this.pill = element;
-
-      return;
-    }
-
     this.pill = element;
-
-    const origin = takeMorphOrigin('transferPill');
-
-    if (!origin || typeof element.animate !== 'function') {
-      return;
-    }
-
-    const pill = element;
-    const box = pill.getBoundingClientRect();
-
-    // replaces the pill's own entrance
-    pill.style.animation = 'none';
-    pill.animate(
-      [
-        {
-          transform: `translateX(-50%) ${flipTransform(origin.rect, box)}`,
-          opacity: 0.2,
-        },
-        { transform: 'translateX(-50%)', opacity: 1 },
-      ],
-      { duration: 480, easing: 'cubic-bezier(0.38, 1.21, 0.22, 1)' }
-    );
   };
 
   // back to the transfer dialog, which grows out of the pill
@@ -165,9 +133,7 @@ class TransferCenter extends PureComponent {
     const { actionSetFileTransferProgress } = this.props;
 
     if (this.pill) {
-      setMorphOrigin('transferDialog', {
-        rect: plainRect(this.pill.getBoundingClientRect()),
-      });
+      setMorphOrigin('transferDialog', pillSnapshot(this.pill));
     }
 
     this.close();
@@ -209,7 +175,7 @@ class TransferCenter extends PureComponent {
     return this.t(
       {
         [FILE_TRANSFER_PHASE.checking]: 'Checking destination',
-        [FILE_TRANSFER_PHASE.waitingForConfirmation]: 'Checking destination',
+        [FILE_TRANSFER_PHASE.waitingForConfirmation]: 'Copy paused',
         [FILE_TRANSFER_PHASE.preparing]: 'Preparing transfer',
         [FILE_TRANSFER_PHASE.transferring]: 'Transfer in progress',
         [FILE_TRANSFER_PHASE.completed]: 'Transfer completed',
@@ -232,6 +198,7 @@ class TransferCenter extends PureComponent {
     return (
       <button
         ref={this.setPill}
+        data-transfer-pill
         type="button"
         className={classNames(classes.pill, {
           [classes.pillDone]: !active && !failed,
@@ -240,19 +207,14 @@ class TransferCenter extends PureComponent {
         onClick={this.expand}
         aria-label={`${this.phaseLabel()}. ${this.t('Show details')}`}
       >
-        {active ? (
-          <M3LoadingIndicator
-            size={28}
-            color="currentColor"
-            aria-label={this.phaseLabel()}
-          />
-        ) : (
-          <MaterialSymbol
-            name={failed ? 'error' : 'check_circle'}
-            size={24}
-            fill={1}
-          />
-        )}
+        <TransferPillIcon
+          phase={
+            {
+              [FILE_TRANSFER_PHASE.waitingForConfirmation]: 'conflict',
+            }[transfer.phase] || transfer.phase
+          }
+          fraction={this.percent() / 100}
+        />
         <span className={classes.pillText}>{this.phaseLabel()}</span>
         {transferring && (
           <span className={classes.pillPercent}>{this.percent()}%</span>

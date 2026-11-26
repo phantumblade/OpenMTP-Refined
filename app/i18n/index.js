@@ -109,6 +109,9 @@ const italian = {
   'How it works': 'Come funziona',
   'A lighter Sort by bar': 'Barra Ordina per più leggera',
   'A calmer green': 'Un verde più equilibrato',
+  'A copy window that comes alive': 'Una finestra di copia che prende vita',
+  'One big Material shape tells how the copy is going: it spins with the speed, leaves little shapes behind as it advances, waits with a pause when the phone stops or a file is already there, and bursts into a check when done. It shrinks into the pill and grows back without stretching.':
+    'Una grande forma Material racconta come va la copia: gira con la velocità, lascia piccole forme mentre avanza, aspetta con una pausa quando il telefono si ferma o un file c’è già, e si apre in una spunta alla fine. Si riduce nella pillola e torna grande senza deformarsi.',
   'A new typeface: Allo': 'Un nuovo carattere: Allo',
   'Allo, a warm and clear typeface made for screens, is now one of the fonts you can pick in Settings.':
     'Allo, un carattere caldo e leggibile pensato per gli schermi, ora è tra quelli che puoi scegliere nelle Impostazioni.',
@@ -746,6 +749,27 @@ const italian = {
   'Items with the same name are already here: files will be replaced and folders merged.':
     'Qui ci sono già elementi con lo stesso nome: i file verranno sostituiti e le cartelle unite.',
   Replace: 'Sostituisci',
+  // transfer dialog ("living shape")
+  'Waiting for the device': 'In attesa del dispositivo',
+  'Some items are already here': 'Alcuni elementi ci sono già',
+  'Looking at “{folder}”': 'Controllo di “{folder}”',
+  'Listing the files and folders to copy':
+    'Elenco dei file e delle cartelle da copiare',
+  '{sent} of {total} files': '{sent} di {total} file',
+  paused: 'in pausa',
+  '{time} left': '{time} rimasti',
+  '{sent} of {total} files copied': '{sent} di {total} file copiati',
+  'stopped at {size}': 'fermata a {size}',
+  'Copy paused': 'Copia in pausa',
+  Waiting: 'In attesa',
+  Interrupted: 'Interrotta',
+  Check: 'Controllo',
+  Preparation: 'Preparazione',
+  'Replace and merge': 'Sostituisci e unisci',
+  'Items with the same name are already in “{folder}”.':
+    'In “{folder}” ci sono già elementi con lo stesso nome.',
+  'The copy waits for your choice: if you continue, files are replaced and folders merged.':
+    'La copia aspetta la tua scelta: se continui, i file vengono sostituiti e le cartelle unite.',
   'Delete permanently?': 'Eliminare definitivamente?',
   'The selected items will be deleted from the phone. You can’t undo this.':
     'Gli elementi selezionati verranno eliminati dal telefono. Non si può annullare.',

@@ -2,6 +2,11 @@ import React, { useRef } from 'react';
 import { Transition } from 'react-transition-group';
 import { useForkRef } from '@material-ui/core/utils';
 import { flipTransform } from '../../helpers/sharedMorph';
+import {
+  isContainerOrigin,
+  morphDialogToPill,
+  morphPillToDialog,
+} from '../../helpers/containerMorph';
 
 // Material 3 dialog motion, as implemented by Material Web
 // (dialog/internal/animations.ts): the dialog slides down 50px while its
@@ -281,8 +286,12 @@ const M3DialogTransition = React.forwardRef(function M3DialogTransition(
           ?.getAnimations?.({ subtree: true })
           .forEach((animation) => animation.cancel());
         const origin = !prefersReducedMotion() && getMorphOrigin?.();
+        // back from the background pill: one container that grows
+        const morphed = isContainerOrigin(origin)
+          ? morphPillToDialog(nodeRef.current, origin)
+          : origin && animateMorphIn(nodeRef.current, origin);
 
-        if (!origin || !animateMorphIn(nodeRef.current, origin)) {
+        if (!morphed) {
           animateIn(nodeRef.current);
         }
 
@@ -292,9 +301,17 @@ const M3DialogTransition = React.forwardRef(function M3DialogTransition(
       onEntered={call(onEntered)}
       onExit={() => {
         const target = !prefersReducedMotion() && getMorphTarget?.();
+        const node = nodeRef.current;
+        // into the background pill: one container that shrinks
+        const morphed = target?.container
+          ? morphDialogToPill(
+              node?.firstElementChild,
+              node?.parentElement?.querySelector('.MuiBackdrop-root')
+            )
+          : target && animateMorphOut(node, target);
 
-        if (!target || !animateMorphOut(nodeRef.current, target)) {
-          animateOut(nodeRef.current);
+        if (!morphed) {
+          animateOut(node);
         }
 
         call(onExit)();

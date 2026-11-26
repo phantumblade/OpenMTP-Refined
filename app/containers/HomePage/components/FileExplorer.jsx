@@ -9,7 +9,6 @@ import { bindActionCreators } from 'redux';
 import {
   TextFieldEdit as TextFieldEditDialog,
   FileTransferDialog,
-  Confirm as ConfirmDialog,
 } from '../../../components/DialogBox';
 import { withReducer } from '../../../store/reducers/withReducer';
 import reducers from '../reducers';
@@ -119,6 +118,10 @@ import {
 } from '../../../helpers/dragStack';
 import { plainRect } from '../../../helpers/sharedMorph';
 import {
+  clearTransferConfirmation,
+  waitForTransferConfirmation,
+} from '../../../helpers/transferConfirmation';
+import {
   clearIncomingTransfer,
   setIncomingTransfer,
 } from '../../../helpers/incomingTransfer';
@@ -147,7 +150,6 @@ class FileExplorer extends Component {
     this.initialState = {
       // M3 context menu: { anchorPosition, items } or null
       contextMenu: null,
-      togglePasteConfirmDialog: false,
       toggleDialog: {
         rename: {
           errors: {
@@ -1603,12 +1605,6 @@ class FileExplorer extends Component {
     });
   };
 
-  _handleTogglePasteConfirmDialog = (status) => {
-    this.setState({
-      togglePasteConfirmDialog: status,
-    });
-  };
-
   _handleShowInEnclosingFolder = async ({ data, enabled, label }) => {
     checkIf(data, 'object');
     checkIf(enabled, 'boolean');
@@ -2170,19 +2166,22 @@ class FileExplorer extends Component {
         }
       );
 
+      // the transfer dialog stays open and asks, with the copy paused
       this.pendingTransferSession = {
         ...transferSession,
         phase: FILE_TRANSFER_PHASE.waitingForConfirmation,
-        toggle: false,
+        toggle: true,
         lastActivityAt: Date.now(),
       };
+      waitForTransferConfirmation(sessionId, (confirm) =>
+        this._handlePasteConfirm(confirm)
+      );
       actionCreateSetFileTransferProgress(this.pendingTransferSession);
       logTransferEvent({
         sessionId,
         event: 'replacement_confirmation_required',
         details: { itemCount: queue.length },
       });
-      this._handleTogglePasteConfirmDialog(true);
 
       return null;
     } catch (error) {
@@ -2237,7 +2236,6 @@ class FileExplorer extends Component {
     } = this.props;
     const destinationFolder = currentBrowsePath[deviceType];
 
-    this._handleTogglePasteConfirmDialog(false);
     const deviceTypeUpperCase = deviceType.toUpperCase();
 
     if (!confirm) {
@@ -2282,6 +2280,7 @@ class FileExplorer extends Component {
   _handleTransferDialogClose = () => {
     const { actionCreateClearFileTransferProgress } = this.props;
 
+    clearTransferConfirmation();
     this.pendingTransferSession = null;
     actionCreateClearFileTransferProgress();
   };
@@ -2618,12 +2617,7 @@ class FileExplorer extends Component {
       appMenuStyle,
       folderAccess,
     } = this.props;
-    const {
-      toggleDialog,
-      togglePasteConfirmDialog,
-      directoryGeneratedTime,
-      contextMenu,
-    } = this.state;
+    const { toggleDialog, directoryGeneratedTime, contextMenu } = this.state;
     const { rename, newFolder } = toggleDialog;
     const togglePasteDialog =
       deviceType === DEVICE_TYPE.mtp &&
@@ -2687,18 +2681,6 @@ class FileExplorer extends Component {
           onClose={this._handleTransferDialogClose}
           onRetry={this._handleTransferRetry}
           onMinimize={this._handleTransferDialogMinimize}
-        />
-        <ConfirmDialog
-          fullWidthDialog
-          maxWidthDialog="xs"
-          titleText={t('Replace existing items?')}
-          bodyText={t(
-            'Items with the same name are already here: files will be replaced and folders merged.'
-          )}
-          btnPositiveText={t('Replace')}
-          btnNegativeText={t('Cancel')}
-          trigger={togglePasteConfirmDialog}
-          onClickHandler={this._handlePasteConfirm}
         />
         <M3Menu
           open={Boolean(contextMenu)}
