@@ -50,7 +50,32 @@ export const hasAppUpdateNews = ({ state }) =>
   state === 'available' || state === 'ready';
 
 export const installAppUpdate = () => {
+  // a made-up update of the developer mode: nothing to install
+  if (status.simulated) {
+    set(IDLE);
+
+    return;
+  }
+
   ipcRenderer.send(IpcEvents.APP_UPDATE_INSTALL);
+};
+
+// Developer mode: show the side menu's update card in a given state
+// ({ state, version, percent }), or back to the real one with null.
+export const simulateAppUpdateStatus = (next) => {
+  start();
+
+  if (!next) {
+    set(IDLE);
+    ipcRenderer
+      .invoke(IpcEvents.APP_UPDATE_STATUS_GET)
+      .then((current) => current && set(current))
+      .catch(() => {});
+
+    return;
+  }
+
+  set({ ...next, simulated: true });
 };
 
 export const openAppUpdateNotes = (version) => {

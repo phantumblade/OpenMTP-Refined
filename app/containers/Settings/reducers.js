@@ -63,6 +63,8 @@ export const initialState = {
   favoriteFolders: [],
   // OpenMTP's choice per macOS-protected folder (see helpers/folderAccess)
   folderAccess: {},
+  // test tools, unlocked by pressing the version seven times (helpers/devMode)
+  developerMode: false,
 };
 
 export default function Settings(state = initialState, action) {

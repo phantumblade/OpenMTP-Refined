@@ -10,10 +10,11 @@ import { quickHash } from '../../../utils/funcs';
 import { analyticsService } from '../../../services/analytics';
 import { EVENT_TYPE } from '../../../enums/events';
 import { translate } from '../../../i18n';
-import { APP_NAME, APP_VERSION } from '../../../constants/meta';
+import { APP_NAME } from '../../../constants/meta';
 import { fileExistsSync } from '../../../helpers/fileOps';
 import GithubBadge from '../../../components/GithubBadge';
 import AppUpdateCard from './AppUpdateCard';
+import DeveloperVersion from './DeveloperVersion';
 import { imgsrc } from '../../../utils/imgsrc';
 import { FAVORITE_FOLDERS_MAX } from '../../../helpers/favoriteFolders';
 import { formatStorageSize, getDiskSpace } from '../../../helpers/diskSpace';
@@ -29,7 +30,8 @@ import {
   canReadWithoutAsking,
   isFolderLocked,
 } from '../../../helpers/folderAccess';
-import { makeFolderAccess } from '../../Settings/selectors';
+import { makeDeveloperMode, makeFolderAccess } from '../../Settings/selectors';
+import { requestDevPreview } from '../../../helpers/devMode';
 
 const LOCATION_ICONS = {
   Home: 'home',
@@ -513,6 +515,7 @@ class SidebarAreaPaneLists extends PureComponent {
       onOpenSettings,
       onRefresh,
       insetForWindowControls,
+      developerMode,
     } = this.props;
 
     const { top: sidebarTop, bottom: sidebarBottom } = sidebarFavouriteList;
@@ -528,6 +531,11 @@ class SidebarAreaPaneLists extends PureComponent {
         icon: 'tune',
         label: isItalian ? 'Impostazioni' : 'Settings',
         action: onOpenSettings,
+      },
+      developerMode && {
+        icon: 'code',
+        label: isItalian ? 'Strumenti per sviluppatori' : 'Developer tools',
+        action: () => requestDevPreview('panel'),
       },
     ].filter(Boolean);
 
@@ -598,9 +606,7 @@ class SidebarAreaPaneLists extends PureComponent {
             <div className={styles.footerMeta}>
               <span className={styles.footerAppName}>
                 {APP_NAME}
-                <span
-                  className={styles.footerVersion}
-                >{`v${APP_VERSION}`}</span>
+                <DeveloperVersion />
               </span>
               <span className={styles.footerAppSub}>
                 {isItalian ? 'Ottimizzato per macOS' : 'Crafted for macOS'}
@@ -616,6 +622,7 @@ class SidebarAreaPaneLists extends PureComponent {
 
 const mapStateToProps = (state) => ({
   folderAccess: makeFolderAccess(state),
+  developerMode: makeDeveloperMode(state),
 });
 
 export default connect(mapStateToProps)(

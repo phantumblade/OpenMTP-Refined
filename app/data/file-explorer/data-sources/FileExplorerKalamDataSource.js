@@ -6,10 +6,17 @@ import { isArray, isEmpty } from '../../../utils/funcs';
 import { getFilesPreprocessingBeforeTransferSetting } from '../../../helpers/settings';
 import { msToTime } from '../../../utils/date';
 import { kalamDebugReportCli } from '../../../helpers/binaries';
+import { isFakePhoneOn } from '../../../helpers/devMode';
+import { fakeKalam } from '../../../helpers/devPhone';
 
 export class FileExplorerKalamDataSource {
   constructor() {
-    this.kalamFfi = new Kalam();
+    this.realKalam = new Kalam();
+  }
+
+  // the developer mode's fake phone answers instead of the USB one
+  get kalamFfi() {
+    return isFakePhoneOn() ? fakeKalam : this.realKalam;
   }
 
   /**

@@ -122,6 +122,11 @@ import {
   waitForTransferConfirmation,
 } from '../../../helpers/transferConfirmation';
 import {
+  isDevTransferSession,
+  retryDevTransfer,
+  stopDevTransfer,
+} from '../../../helpers/devTransferSim';
+import {
   clearIncomingTransfer,
   setIncomingTransfer,
 } from '../../../helpers/incomingTransfer';
@@ -2278,7 +2283,13 @@ class FileExplorer extends Component {
   };
 
   _handleTransferDialogClose = () => {
-    const { actionCreateClearFileTransferProgress } = this.props;
+    const { actionCreateClearFileTransferProgress, fileTransferProgess } =
+      this.props;
+
+    // a made-up copy of the developer mode stops its clock too
+    if (isDevTransferSession(fileTransferProgess?.sessionId)) {
+      stopDevTransfer();
+    }
 
     clearTransferConfirmation();
     this.pendingTransferSession = null;
@@ -2293,6 +2304,15 @@ class FileExplorer extends Component {
   };
 
   _handleTransferRetry = () => {
+    const { fileTransferProgess } = this.props;
+
+    if (
+      isDevTransferSession(fileTransferProgess?.sessionId) &&
+      retryDevTransfer()
+    ) {
+      return;
+    }
+
     this._handleTransferDialogClose();
     this._handlePaste();
   };

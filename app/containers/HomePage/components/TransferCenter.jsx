@@ -466,7 +466,9 @@ class TransferCenter extends PureComponent {
           </div>
           {failed ? (
             <span className={classes.entryError}>
-              {entry.errorMessage || this.t('Transfer failed')}
+              {entry.errorMessage
+                ? this.t(entry.errorMessage)
+                : this.t('Transfer failed')}
             </span>
           ) : (
             <span className={classes.entryMeta}>{summary.join(' · ')}</span>

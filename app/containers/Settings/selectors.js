@@ -69,6 +69,10 @@ export const makeFolderAccess = createSelector(make, (state) =>
   state ? state.folderAccess : initialState.folderAccess
 );
 
+export const makeDeveloperMode = createSelector(make, (state) =>
+  state ? Boolean(state.developerMode) : initialState.developerMode
+);
+
 export const makeAppUiScale = createSelector(make, (state) =>
   state ? state.appUiScale ?? initialState.appUiScale : initialState.appUiScale
 );

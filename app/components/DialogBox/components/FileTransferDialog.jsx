@@ -614,8 +614,10 @@ class FileTransferDialog extends PureComponent {
             <div className={styles.errorBox} role="alert">
               <MaterialSymbol name="error" size={22} fill={1} />
               <span>
-                {transfer.errorMessage ||
-                  this.t('The transfer could not be completed.')}
+                {transfer.errorMessage
+                  ? // the copy's own message, in the app's language
+                    this.t(transfer.errorMessage)
+                  : this.t('The transfer could not be completed.')}
               </span>
             </div>
           )}

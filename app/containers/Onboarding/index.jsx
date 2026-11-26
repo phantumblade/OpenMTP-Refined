@@ -21,6 +21,7 @@ import { imgsrc } from '../../utils/imgsrc';
 import { APP_VERSION } from '../../constants/meta';
 import { selectWhatsNew, whatsNewLayout } from './whatsNewItems';
 import { translate } from '../../i18n';
+import { onDevPreview } from '../../helpers/devMode';
 
 class Onboarding extends PureComponent {
   constructor(props) {
@@ -48,21 +49,44 @@ class Onboarding extends PureComponent {
       fireOnboarding:
         lastFiredVersion !== APP_VERSION && Boolean(selection.featured),
     });
+
+    // developer mode: the panel as someone coming from [from] would see it
+    // in version [to] (nothing is saved when it closes)
+    this.unsubscribePreview = onDevPreview('whatsNew', ({ from, to }) => {
+      const version = to || APP_VERSION;
+
+      this.setState({
+        selection: selectWhatsNew({ from, to: version }),
+        fireOnboarding: true,
+        preview: { version },
+      });
+    });
+  }
+
+  componentWillUnmount() {
+    this.unsubscribePreview?.();
   }
 
   _handleClose = () => {
     const { actionCreateOnboarding } = this.props;
+    const { preview } = this.state;
 
     this.setState({
       fireOnboarding: false,
+      preview: null,
     });
+
+    if (preview) {
+      return;
+    }
 
     actionCreateOnboarding({ lastFiredVersion: APP_VERSION });
   };
 
   render() {
     const { classes: styles, appLanguage } = this.props;
-    const { fireOnboarding, guideOpen, selection } = this.state;
+    const { fireOnboarding, guideOpen, selection, preview } = this.state;
+    const version = preview?.version || APP_VERSION;
     const welcome = selection?.mode !== 'update';
     const layout = whatsNewLayout(selection?.cards.length ?? 4);
     const t = (key, values) => translate(appLanguage, key, values);
@@ -92,7 +116,7 @@ class Onboarding extends PureComponent {
                 {welcome
                   ? t('Welcome to OpenMTP Refined')
                   : t("What's new in OpenMTP Refined {version}", {
-                      version: APP_VERSION,
+                      version,
                     })}
               </h2>
               <p className={styles.supportingText}>
