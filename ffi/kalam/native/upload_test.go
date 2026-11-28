@@ -16,12 +16,35 @@ func TestUploadDestination(t *testing.T) {
 	}
 
 	for _, c := range cases {
-		parent, full := uploadDestination(c.local, c.source, c.destination)
+		parent, full := uploadDestination(c.local, c.source, c.destination, "")
 
 		if parent != c.parent || full != c.full {
 			t.Errorf("uploadDestination(%q, %q, %q) = %q, %q; want %q, %q",
 				c.local, c.source, c.destination, parent, full, c.parent, c.full)
 		}
+	}
+}
+
+func TestRenamedDestinations(t *testing.T) {
+	// "Keep both": the selected file or folder takes the new name
+	if _, full := uploadDestination("/Users/a/IMG_1.jpg", "/Users/a/IMG_1.jpg", "/DCIM", "IMG_1 (1).jpg"); full != "/DCIM/IMG_1 (1).jpg" {
+		t.Errorf("renamed file: %q", full)
+	}
+
+	if parent, full := uploadDestination("/Users/a/Foto/2026/x.jpg", "/Users/a/Foto", "/Download", "Foto (1)"); parent != "/Download/Foto (1)/2026" || full != "/Download/Foto (1)/2026/x.jpg" {
+		t.Errorf("renamed folder: %q %q", parent, full)
+	}
+
+	if got := downloadDestination("/DCIM/Camera/VID_1.mp4", "/DCIM/Camera/VID_1.mp4", "/Users/a/Video", "VID_1 (1).mp4"); got != "/Users/a/Video/VID_1 (1).mp4" {
+		t.Errorf("renamed download: %q", got)
+	}
+
+	if got := downloadDestination("/DCIM/Camera/a/b.jpg", "/DCIM/Camera", "/Users/a", "Camera (2)"); got != "/Users/a/Camera (2)/a/b.jpg" {
+		t.Errorf("renamed folder download: %q", got)
+	}
+
+	if got := downloadDestination("/DCIM/Camera/a/b.jpg", "/DCIM/Camera", "/Users/a", ""); got != "/Users/a/Camera/a/b.jpg" {
+		t.Errorf("plain download: %q", got)
 	}
 }
 

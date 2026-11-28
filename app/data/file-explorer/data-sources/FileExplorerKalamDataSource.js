@@ -200,6 +200,37 @@ export class FileExplorerKalamDataSource {
    * @param {string} storageId
    * @return {Promise<boolean>}
    */
+  /**
+   * description - Which of these paths are already on the phone
+   *
+   * @param {[string]} fileList
+   * @param {number} storageId
+   * @return {Promise<{data: [string]|null, error: *}>}
+   */
+  async existingFiles({ fileList, storageId }) {
+    try {
+      const { error, stderr, data } = await this.kalamFfi.fileExist({
+        storageId,
+        files: fileList,
+      });
+
+      if (error || stderr) {
+        return { data: null, error: error || stderr };
+      }
+
+      return {
+        data: (data || [])
+          .filter((item) => item.exists)
+          .map((item) => item.fullpath),
+        error: null,
+      };
+    } catch (e) {
+      log.error(e);
+
+      return { data: null, error: e };
+    }
+  }
+
   async filesExist({ fileList, storageId }) {
     checkIf(fileList, 'array');
     checkIf(storageId, 'number');
@@ -350,6 +381,7 @@ export class FileExplorerKalamDataSource {
     deviceType,
     destination,
     fileList,
+    renames = null,
     direction,
     storageId,
     onError,
@@ -395,6 +427,7 @@ export class FileExplorerKalamDataSource {
           direction,
         }),
         sources: fileList,
+        renames,
         onPreprocess,
         onProgress: ({
           fullPath,

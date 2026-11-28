@@ -452,6 +452,7 @@ export class Kalam {
     storageId,
     sources,
     destination,
+    renames = null,
     preprocessFiles,
     onError,
     onPreprocess,
@@ -564,6 +565,8 @@ export class Kalam {
           sources,
           destination,
           preprocessFiles,
+          // "Keep both": a selected item copied under another name
+          renames: renames || {},
         };
         const json = JSON.stringify(args);
 

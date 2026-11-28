@@ -218,6 +218,7 @@ class TransferCenter extends PureComponent {
           }
           fraction={this.percent() / 100}
           stalled={Boolean(transfer.cancelling)}
+          towardLeft={transfer.destinationDeviceType === 'local'}
         />
         <span className={classes.pillText}>{this.phaseLabel()}</span>
         {transferring && (

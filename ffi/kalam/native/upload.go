@@ -45,11 +45,11 @@ func phonePath(p string) string {
 }
 
 // Where a file of the Mac lands on the phone: the selected item
-// [sourcePath] goes into [destination], and what's inside it keeps its place
-// below.
-func uploadDestination(localPath, sourcePath, destination string) (parent, full string) {
+// [sourcePath] goes into [destination] (as [rename] when it is set: "Keep
+// both"), and what's inside it keeps its place below.
+func uploadDestination(localPath, sourcePath, destination, rename string) (parent, full string) {
 	relative := strings.TrimPrefix(filepath.ToSlash(localPath), filepath.ToSlash(filepath.Dir(sourcePath)))
-	full = phonePath(path.Join(destination, relative))
+	full = phonePath(path.Join(destination, renameTop(relative, rename)))
 
 	return path.Dir(full), full
 }
@@ -84,7 +84,7 @@ func sendObjectError(err error) error {
 }
 
 func uploadFilesCancellable(dev *mtp.Device, storageId uint32, sources []string, destination string,
-	preprocessFiles bool, preprocessCb mtpx.LocalPreprocessCb, progressCb mtpx.ProgressCb) error {
+	renames map[string]string, preprocessFiles bool, preprocessCb mtpx.LocalPreprocessCb, progressCb mtpx.ProgressCb) error {
 	destinationRoot := phonePath(destination)
 
 	now := time.Now()
@@ -176,7 +176,8 @@ func uploadFilesCancellable(dev *mtp.Device, storageId uint32, sources []string,
 				return send_to_js.TransferCancelledError{}
 			}
 
-			parentPath, fullPath := uploadDestination(localPath, source, destinationRoot)
+			parentPath, fullPath := uploadDestination(localPath, source, destinationRoot, renames[source])
+			name := path.Base(fullPath)
 
 			if fi.IsDir() {
 				_, err := folderId(fullPath)
@@ -189,7 +190,7 @@ func uploadFilesCancellable(dev *mtp.Device, storageId uint32, sources []string,
 				return err
 			}
 
-			if err := removeExistingPhoneFile(dev, storageId, parentId, fi.Name()); err != nil {
+			if err := removeExistingPhoneFile(dev, storageId, parentId, name); err != nil {
 				return err
 			}
 
@@ -209,7 +210,7 @@ func uploadFilesCancellable(dev *mtp.Device, storageId uint32, sources []string,
 				StorageID:        storageId,
 				ObjectFormat:     mtp.OFC_Undefined,
 				ParentObject:     parentId,
-				Filename:         fi.Name(),
+				Filename:         name,
 				CompressedSize:   compressedSize,
 				ModificationDate: fi.ModTime(),
 			}
@@ -236,6 +237,7 @@ func uploadFilesCancellable(dev *mtp.Device, storageId uint32, sources []string,
 
 			var prevSent int64
 
+			restoreTimeout := withDataTimeout(dev)
 			err = dev.SendObject(f, size, func(sent int64) error {
 				chunk := sent - prevSent
 				prevSent = sent
@@ -251,6 +253,7 @@ func uploadFilesCancellable(dev *mtp.Device, storageId uint32, sources []string,
 
 				return progressCb(&pInfo, nil)
 			})
+			restoreTimeout()
 			if err != nil {
 				return sendObjectError(err)
 			}

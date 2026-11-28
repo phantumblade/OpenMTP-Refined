@@ -162,17 +162,9 @@ export const styles = (theme) => {
       '0%, 100%': { transform: 'translateY(0)' },
       '50%': { transform: 'translateY(-3px)' },
     },
-    stepBars: {
-      display: 'inline-flex',
-      gap: 2,
+    stepAsk: {
       opacity: 0,
       transform: 'scale(0.3)',
-      '& i': {
-        width: 2.5,
-        height: 9,
-        borderRadius: 2,
-        backgroundColor: 'currentColor',
-      },
     },
     stepLabel: {
       whiteSpace: 'nowrap',
@@ -191,12 +183,15 @@ export const styles = (theme) => {
       '& $stepNumber': { opacity: 0, transform: 'scale(0.3)' },
       '& $stepCheck': { opacity: 1, transform: 'none' },
     },
-    // waiting for "replace existing items?": the phase shows a pause
-    stepPaused: {
+    // items are already there: the check asks a question
+    stepAsking: {
+      borderRadius: `${STEP_HEIGHT / 2}px !important`,
+      paddingRight: 16,
       backgroundColor: m3.tertiaryContainer,
       color: m3.onTertiaryContainer,
+      '& $stepNumber': { opacity: 0, transform: 'scale(0.3)' },
       '& $stepDots': { opacity: 0, transform: 'scale(0.3)' },
-      '& $stepBars': { opacity: 1, transform: 'none' },
+      '& $stepAsk': { opacity: 1, transform: 'none' },
     },
 
     status: {
@@ -227,19 +222,142 @@ export const styles = (theme) => {
       '& $statusDot': { backgroundColor: m3.tertiary },
     },
 
-    conflictBox: {
+    // items already there: a short head, "for all", then one row per item
+    // with its own choice
+    conflictPanel: {
+      marginTop: 14,
+      padding: 4,
+      borderRadius: m3Shape.extraLarge,
+      backgroundColor: m3.surfaceContainer,
+      animation: `$cardIn 500ms ${SPATIAL_FAST} both`,
+      [reduced]: { animation: 'none' },
+    },
+    conflictHead: {
       ...m3Type.bodyMedium,
       display: 'flex',
       alignItems: 'flex-start',
       gap: 12,
-      marginTop: 14,
       padding: '12px 16px',
-      borderRadius: m3Shape.large,
+      borderRadius: `${m3Shape.extraLarge - 4}px ${m3Shape.extraLarge - 4}px ${
+        m3Shape.small
+      }px ${m3Shape.small}px`,
       backgroundColor: m3.tertiaryContainer,
       color: m3.onTertiaryContainer,
-      animation: `$cardIn 500ms ${SPATIAL_FAST} both`,
       '& b': { fontWeight: 650 },
-      [reduced]: { animation: 'none' },
+    },
+    conflictAll: {
+      display: 'flex',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      padding: '10px 12px 6px 16px',
+    },
+    conflictAllLabel: {
+      ...m3Type.labelLarge,
+      color: m3.onSurfaceVariant,
+    },
+    conflictList: {
+      listStyle: 'none',
+      margin: '4px 0 0',
+      padding: 0,
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 2,
+      maxHeight: 232,
+      overflowY: 'auto',
+      overscrollBehavior: 'contain',
+    },
+    conflictRow: {
+      display: 'flex',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: '8px 12px',
+      padding: '10px 12px',
+      borderRadius: m3Shape.small,
+      backgroundColor: m3.surfaceContainerHigh,
+      transition: 'opacity 200ms ease',
+      '&:last-child': {
+        borderRadius: `${m3Shape.small}px ${m3Shape.small}px ${
+          m3Shape.extraLarge - 4
+        }px ${m3Shape.extraLarge - 4}px`,
+      },
+    },
+    // skipped: it stays where it is, so the row steps back a little
+    conflictRowSkipped: {
+      '& $conflictIcon, & $conflictText': { opacity: 0.6 },
+    },
+    conflictIcon: {
+      display: 'grid',
+      placeItems: 'center',
+      flexShrink: 0,
+      width: 36,
+      height: 36,
+      borderRadius: m3Shape.medium,
+      backgroundColor: m3.secondaryContainer,
+      color: m3.onSecondaryContainer,
+      transition: 'opacity 200ms ease',
+    },
+    conflictText: {
+      flex: '1 1 160px',
+      minWidth: 0,
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 2,
+      transition: 'opacity 200ms ease',
+    },
+    // the whole name, wrapped where needed (never cut)
+    conflictName: {
+      ...m3Type.bodyLarge,
+      color: m3.onSurface,
+      overflowWrap: 'anywhere',
+    },
+    conflictMeta: {
+      ...m3Type.bodySmall,
+      color: m3.onSurfaceVariant,
+    },
+    conflictSummary: {
+      ...m3Type.labelLarge,
+      padding: '10px 16px 8px',
+      textAlign: 'center',
+      color: m3.onSurfaceVariant,
+    },
+
+    // a connected button group: the chosen one turns round and filled
+    choiceGroup: {
+      display: 'inline-flex',
+      flexShrink: 0,
+      gap: 2,
+      marginLeft: 'auto',
+    },
+    choice: {
+      ...m3Type.labelLarge,
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: 6,
+      height: 32,
+      padding: '0 12px',
+      border: 0,
+      borderRadius: 6,
+      backgroundColor: m3.surfaceContainerHighest,
+      color: m3.onSurfaceVariant,
+      cursor: 'pointer',
+      whiteSpace: 'nowrap',
+      transition: `border-radius 350ms ${SPATIAL_FAST}, background-color 200ms ease, color 200ms ease, transform 350ms ${SPATIAL_FAST}`,
+      '&:first-child': { borderRadius: '16px 6px 6px 16px' },
+      '&:last-child': { borderRadius: '6px 16px 16px 6px' },
+      '&:hover': { backgroundColor: m3.secondaryContainer },
+      '&:active': { transform: 'scale(0.95)' },
+      '&:focus-visible': {
+        outline: `2px solid ${m3.secondary}`,
+        outlineOffset: 2,
+      },
+      [reduced]: { transition: 'none' },
+    },
+    choiceSelected: {
+      borderRadius: '16px !important',
+      backgroundColor: `${m3.secondary} !important`,
+      color: m3.onSecondary,
     },
     '@keyframes cardIn': {
       from: { opacity: 0, transform: 'translateY(12px)' },

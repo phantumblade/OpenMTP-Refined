@@ -358,7 +358,7 @@ func UploadFiles(uploadFilesInputJson *C.char, onPreprocessPtr, onProgressPtr, o
 	}
 	defer stopRelay()
 
-	err = _uploadFiles(i.StorageId, i.Sources, i.Destination, i.PreprocessFiles,
+	err = _uploadFiles(i.StorageId, i.Sources, i.Destination, i.Renames, i.PreprocessFiles,
 		func(fi *os.FileInfo, fullPath string, err error) error {
 			if err != nil {
 				return err
@@ -472,7 +472,7 @@ func DownloadFiles(downloadFilesInputJson *C.char, onPreprocessPtr, onProgressPt
 	}
 	defer stopRelay()
 
-	err = _downloadFiles(i.StorageId, i.Sources, i.Destination, i.PreprocessFiles,
+	err = _downloadFiles(i.StorageId, i.Sources, i.Destination, i.Renames, i.PreprocessFiles,
 		func(fi *mtpx.FileInfo, err error) error {
 			if err != nil {
 				return err

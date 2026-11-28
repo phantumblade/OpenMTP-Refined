@@ -308,6 +308,18 @@ class FileExplorerController {
    * @param {string} storageId
    * @return {Promise<boolean>}
    */
+  /**
+   * description - Which of these paths are already there
+   *
+   * @return {Promise<{data: [string]|null, error: *}>}
+   */
+  async existingFiles({ deviceType, fileList, storageId }) {
+    checkIf(deviceType, 'string');
+    checkIf(fileList, 'array');
+
+    return this.repository.existingFiles({ deviceType, fileList, storageId });
+  }
+
   async filesExist({ deviceType, fileList, storageId }) {
     checkIf(deviceType, 'string');
     checkIf(fileList, 'array');
@@ -342,6 +354,7 @@ class FileExplorerController {
     deviceType,
     destination,
     fileList,
+    renames = null,
     direction,
     storageId,
     onError,
@@ -362,6 +375,7 @@ class FileExplorerController {
       deviceType,
       destination,
       fileList,
+      renames,
       direction,
       storageId,
       onError,

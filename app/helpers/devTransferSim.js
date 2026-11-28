@@ -27,6 +27,47 @@ const FILES = Array.from({ length: TOTAL_FILES }, (_, i) => {
   }`;
 });
 
+// what the "conflict" scene finds already there: a video copied before, one
+// a stopped copy left halfway, a photo and a folder
+const CONFLICTS = [
+  {
+    source: FILES[0],
+    name: FILES[0].split('/').pop(),
+    isFolder: false,
+    sourceSize: 48e6,
+    existingSize: 48e6,
+    same: true,
+    suggested: 'skip',
+  },
+  {
+    source: FILES[4],
+    name: FILES[4].split('/').pop(),
+    isFolder: false,
+    sourceSize: 312e6,
+    existingSize: 121e6,
+    same: false,
+    suggested: 'replace',
+  },
+  {
+    source: FILES[7],
+    name: FILES[7].split('/').pop(),
+    isFolder: false,
+    sourceSize: 6.2e6,
+    existingSize: 5.9e6,
+    same: false,
+    suggested: 'replace',
+  },
+  {
+    source: '/DCIM/Viaggio a Lisbona con un nome di cartella molto lungo',
+    name: 'Viaggio a Lisbona con un nome di cartella molto lungo',
+    isFolder: true,
+    sourceSize: null,
+    existingSize: null,
+    same: false,
+    suggested: 'replace',
+  },
+];
+
 export const DEV_TRANSFER_SCENES = [
   'checking',
   'conflict',
@@ -60,6 +101,7 @@ const base = ({ toPhone }) => {
     toggle: true,
     minimized: false,
     sessionId: `${SESSION_PREFIX}${now.toString(36)}`,
+    conflicts: null,
     route: toPhone ? 'Mac → Telefono' : 'Telefono → Mac',
     sourceLabel: toPhone ? 'Mac' : 'Telefono',
     destinationLabel: toPhone ? 'Telefono' : 'Mac',
@@ -167,9 +209,14 @@ export const playDevTransferScene = (
       set({ ...session, phase: FILE_TRANSFER_PHASE.checking });
       break;
     case 'conflict':
-      set({ ...session, phase: FILE_TRANSFER_PHASE.waitingForConfirmation });
-      waitForTransferConfirmation(session.sessionId, (replace) => {
-        if (replace) {
+      set({
+        ...session,
+        phase: FILE_TRANSFER_PHASE.waitingForConfirmation,
+        conflicts: CONFLICTS,
+        canKeepBoth: true,
+      });
+      waitForTransferConfirmation(session.sessionId, (answer) => {
+        if (answer) {
           prepare(() => run(0));
         } else {
           dispatch(clearFileTransferProgress());
@@ -220,7 +267,11 @@ export const playDevTransferScene = (
       // copy with a pause of the phone, then done
       set({ ...session, phase: FILE_TRANSFER_PHASE.checking });
       later(() => {
-        set({ phase: FILE_TRANSFER_PHASE.waitingForConfirmation });
+        set({
+          phase: FILE_TRANSFER_PHASE.waitingForConfirmation,
+          conflicts: CONFLICTS,
+          canKeepBoth: true,
+        });
         later(() => prepare(() => run(0, { stallAt: 0.45 })), 2600);
       }, 1600);
       break;

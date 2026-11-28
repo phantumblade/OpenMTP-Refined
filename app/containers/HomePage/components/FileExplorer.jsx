@@ -122,6 +122,13 @@ import {
   waitForTransferConfirmation,
 } from '../../../helpers/transferConfirmation';
 import {
+  applyConflictChoices,
+  buildConflicts,
+  keepBothCandidates,
+  pickKeepBothNames,
+} from '../../../helpers/transferConflicts';
+import { getMtpModeSetting } from '../../../helpers/settings';
+import {
   cancelDevTransfer,
   isDevTransferSession,
   retryDevTransfer,
@@ -2008,6 +2015,7 @@ class FileExplorer extends Component {
       fileTransferProgess,
       appLanguage,
       actionCreateThrowError,
+      directoryLists,
     } = this.props;
 
     const reduxTransferActive = isTransferPhaseActive(
@@ -2061,6 +2069,17 @@ class FileExplorer extends Component {
     }
 
     const destinationFolder = currentBrowsePath[deviceType];
+    const sourceQueue = queue;
+    // what the panes list now, for the sizes and kinds of a conflict (read
+    // before the incoming items are announced to the destination pane)
+    const sourceNodes = new Map(
+      (directoryLists[fileTransferClipboard.source]?.nodes ?? []).map(
+        (node) => [node.path, node]
+      )
+    );
+    const destinationNodes = new Map(
+      (directoryLists[deviceType]?.nodes ?? []).map((node) => [node.name, node])
+    );
     let invalidFileNameFlag = false;
     const deviceTypeUpperCase = deviceType.toUpperCase();
     const startedAt = Date.now();
@@ -2094,6 +2113,7 @@ class FileExplorer extends Component {
     actionCreateSetFileTransferProgress({
       ...transferSession,
       cancelling: false,
+      conflicts: null,
     });
     this._announceIncomingItems({
       sessionId,
@@ -2149,27 +2169,36 @@ class FileExplorer extends Component {
     }
 
     try {
-      const filesExistResult = await fileExplorerController.filesExist({
+      const existing = await fileExplorerController.existingFiles({
         deviceType,
         fileList: queue,
         storageId,
       });
 
-      if (
-        filesExistResult &&
-        typeof filesExistResult === 'object' &&
-        (filesExistResult.error || filesExistResult.stderr)
-      ) {
-        throw filesExistResult.error || filesExistResult.stderr;
+      if (!existing || existing.error || !Array.isArray(existing.data)) {
+        throw (
+          existing?.error ||
+          'Unable to check the destination. Reconnect the device and try again.'
+        );
       }
+
+      const conflicts = buildConflicts({
+        sources: sourceQueue,
+        existingNames: existing.data.map((item) => baseName(item)),
+        sourceNodes,
+        destinationNodes,
+      });
 
       logTransferEvent({
         sessionId,
         event: 'destination_check_finished',
-        details: { existingItemsDetected: Boolean(filesExistResult) },
+        details: {
+          existingItemsDetected: conflicts.length > 0,
+          conflicts: conflicts.length,
+        },
       });
 
-      if (!filesExistResult) {
+      if (conflicts.length < 1) {
         this._handlePasteConfirm(true, transferSession);
 
         return null;
@@ -2182,21 +2211,25 @@ class FileExplorer extends Component {
         }
       );
 
-      // the transfer dialog stays open and asks, with the copy paused
+      // the transfer dialog stays open and asks what to do with each item
+      // already there
       this.pendingTransferSession = {
         ...transferSession,
         phase: FILE_TRANSFER_PHASE.waitingForConfirmation,
         toggle: true,
         lastActivityAt: Date.now(),
+        conflicts,
+        // the old copy engine can't give a file another name
+        canKeepBoth: getMtpModeSetting() !== MTP_MODE.legacy,
       };
-      waitForTransferConfirmation(sessionId, (confirm) =>
-        this._handlePasteConfirm(confirm)
+      waitForTransferConfirmation(sessionId, (answer) =>
+        this._handlePasteConfirm(answer)
       );
       actionCreateSetFileTransferProgress(this.pendingTransferSession);
       logTransferEvent({
         sessionId,
         event: 'replacement_confirmation_required',
-        details: { itemCount: queue.length },
+        details: { itemCount: queue.length, conflicts: conflicts.length },
       });
 
       return null;
@@ -2240,19 +2273,22 @@ class FileExplorer extends Component {
     }
   };
 
-  _handlePasteConfirm = (confirm, transferSession = null) => {
+  // [answer]: false (Cancel), true (go on as it is) or { choices } (what to
+  // do with each item already there, see helpers/transferConflicts)
+  _handlePasteConfirm = (answer, transferSession = null) => {
     const {
       actionCreateClearFileTransferProgress,
+      actionCreateSetFileTransferProgress,
       deviceType,
-      hideHiddenFiles,
       currentBrowsePath,
       storageId,
-      actionCreatePaste,
       fileTransferClipboard,
+      appLanguage,
     } = this.props;
     const destinationFolder = currentBrowsePath[deviceType];
 
     const deviceTypeUpperCase = deviceType.toUpperCase();
+    const confirm = Boolean(answer);
 
     if (!confirm) {
       analyticsService.sendEvent(
@@ -2270,6 +2306,117 @@ class FileExplorer extends Component {
 
     const activeTransferSession =
       transferSession || this.pendingTransferSession || {};
+
+    this.pendingTransferSession = activeTransferSession;
+
+    const conflicts = activeTransferSession.conflicts || [];
+
+    if (typeof answer !== 'object' || conflicts.length < 1) {
+      return this._startPaste(activeTransferSession, fileTransferClipboard);
+    }
+
+    const plan = applyConflictChoices(
+      fileTransferClipboard.queue,
+      conflicts,
+      answer.choices
+    );
+    const { sessionId } = activeTransferSession;
+
+    logTransferEvent({
+      sessionId,
+      event: 'conflict_choices',
+      details: {
+        conflicts: conflicts.length,
+        skipped: plan.skipped,
+        keepBoth: plan.keepBoth.length,
+      },
+    });
+
+    if (plan.queue.length < 1) {
+      // everything was already there and skipped: nothing to copy
+      this.pendingTransferSession = null;
+      actionCreateClearFileTransferProgress();
+
+      return null;
+    }
+
+    const session = {
+      ...activeTransferSession,
+      itemCount: plan.queue.length,
+      conflicts: null,
+    };
+
+    if (plan.keepBoth.length < 1) {
+      return this._startPaste(session, {
+        ...fileTransferClipboard,
+        queue: plan.queue,
+      });
+    }
+
+    // "Keep both": the new copies take names that are free at the
+    // destination
+    const candidates = keepBothCandidates(plan.keepBoth);
+    const fail = (error) => {
+      this.pendingTransferSession = null;
+      actionCreateSetFileTransferProgress({
+        ...session,
+        phase: FILE_TRANSFER_PHASE.failed,
+        lastActivityAt: Date.now(),
+        errorMessage: translate(
+          appLanguage,
+          'Unable to check the destination. Reconnect the device and try again.'
+        ),
+      });
+      logTransferEvent({
+        sessionId,
+        event: 'keep_both_names_failed',
+        error,
+      });
+    };
+
+    fileExplorerController
+      .existingFiles({
+        deviceType,
+        fileList: candidates.map((name) =>
+          path.posix.join(destinationFolder, name)
+        ),
+        storageId,
+      })
+      .then((existing) => {
+        if (!existing || existing.error || !Array.isArray(existing.data)) {
+          return fail(existing?.error || 'no result');
+        }
+
+        const renames = pickKeepBothNames(
+          plan.keepBoth,
+          existing.data.map((item) => baseName(item))
+        );
+
+        if (!renames) {
+          return fail('no free name');
+        }
+
+        return this._startPaste(session, {
+          ...fileTransferClipboard,
+          queue: plan.queue,
+          renames,
+        });
+      })
+      .catch(fail);
+
+    return null;
+  };
+
+  _startPaste = (transferSession, fileTransferClipboard) => {
+    const {
+      deviceType,
+      hideHiddenFiles,
+      currentBrowsePath,
+      storageId,
+      actionCreatePaste,
+    } = this.props;
+    const destinationFolder = currentBrowsePath[deviceType];
+    const activeTransferSession = transferSession;
 
     this.pendingTransferSession = activeTransferSession;
 
@@ -3504,6 +3651,7 @@ const mapDispatchToProps = (dispatch, _) =>
                   destination: destinationFolder,
                   storageId,
                   fileList: fileTransferClipboard?.queue ?? [],
+                  renames: fileTransferClipboard?.renames ?? null,
                   direction: FILE_TRANSFER_DIRECTION.download,
                   onCompleted,
                   onError,
@@ -3519,6 +3667,7 @@ const mapDispatchToProps = (dispatch, _) =>
                   destination: destinationFolder,
                   storageId,
                   fileList: fileTransferClipboard?.queue ?? [],
+                  renames: fileTransferClipboard?.renames ?? null,
                   direction: FILE_TRANSFER_DIRECTION.upload,
                   onCompleted,
                   onError,

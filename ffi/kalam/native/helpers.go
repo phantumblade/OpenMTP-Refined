@@ -171,13 +171,13 @@ func _walk(storageId uint32, fullPath string, recursive, skipDisallowedFiles, sk
 	return files, nil
 }
 
-func _uploadFiles(storageId uint32, sources []string, destination string, preprocessFiles bool, preprocessCb mtpx.LocalPreprocessCb, progressCb mtpx.ProgressCb) (err error) {
+func _uploadFiles(storageId uint32, sources []string, destination string, renames map[string]string, preprocessFiles bool, preprocessCb mtpx.LocalPreprocessCb, progressCb mtpx.ProgressCb) (err error) {
 	if err := verifyMtpSession(verifyMtpSessionMode{}); err != nil {
 		return err
 	}
 
 	// kalam's own copy: it can be cancelled between two files (see upload.go)
-	err = uploadFilesCancellable(container.dev, storageId, sources, destination, preprocessFiles, preprocessCb, progressCb)
+	err = uploadFilesCancellable(container.dev, storageId, sources, destination, renames, preprocessFiles, preprocessCb, progressCb)
 	if err != nil {
 		invalidateMtpSessionOnFatalError(err)
 
@@ -187,13 +187,13 @@ func _uploadFiles(storageId uint32, sources []string, destination string, prepro
 	return nil
 }
 
-func _downloadFiles(storageId uint32, sources []string, destination string, preprocessFiles bool, preprocessCb mtpx.MtpPreprocessCb, progressCb mtpx.ProgressCb) (err error) {
+func _downloadFiles(storageId uint32, sources []string, destination string, renames map[string]string, preprocessFiles bool, preprocessCb mtpx.MtpPreprocessCb, progressCb mtpx.ProgressCb) (err error) {
 	if err := verifyMtpSession(verifyMtpSessionMode{}); err != nil {
 		return err
 	}
 
 	// kalam's own copy: reads each phone folder once (see download.go)
-	err = downloadFilesFast(container.dev, storageId, sources, destination, preprocessFiles, preprocessCb, progressCb)
+	err = downloadFilesFast(container.dev, storageId, sources, destination, renames, preprocessFiles, preprocessCb, progressCb)
 	if err != nil {
 		invalidateMtpSessionOnFatalError(err)
 

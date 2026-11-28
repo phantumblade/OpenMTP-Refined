@@ -377,6 +377,43 @@ export class FileExplorerLocalDataSource {
    * @param {[string]} fileList
    * @return {Promise<boolean>}
    */
+  /**
+   * description - Which of these paths are already on the disk
+   *
+   * @param {[string]} fileList
+   * @return {Promise<{data: [string]|null, error: *}>}
+   */
+  async existingFiles({ fileList }) {
+    try {
+      const fullPaths = (fileList || []).map((item) => path.resolve(item));
+      const existing = [];
+
+      for (let offset = 0; offset < fullPaths.length; offset += 64) {
+        const batch = fullPaths.slice(offset, offset + 64);
+        // eslint-disable-next-line no-await-in-loop
+        const checks = await Promise.all(
+          batch.map((fullPath) =>
+            this.access(fullPath, fsConstants.F_OK)
+              .then(() => true)
+              .catch(() => false)
+          )
+        );
+
+        batch.forEach((fullPath, i) => {
+          if (checks[i]) {
+            existing.push(fullPath);
+          }
+        });
+      }
+
+      return { data: existing, error: null };
+    } catch (e) {
+      log.error(e);
+
+      return { data: null, error: e };
+    }
+  }
+
   async filesExist({ fileList }) {
     try {
       if (!isArray(fileList)) {

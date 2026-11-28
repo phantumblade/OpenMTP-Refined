@@ -112,8 +112,15 @@ const italian = {
   'A copy window that comes alive': 'Una finestra di copia che prende vita',
   'Stop a copy': 'Ferma una copia',
   'A time left you can trust': 'Un tempo rimasto affidabile',
-  'The time left counts from the first byte, leaves out the moments the phone waits and follows a change of speed without jumping about. It is said in steps that suit it: a few seconds, 35 s, 2 min 30 s, 14 min.':
-    'Il tempo rimasto si conta dal primo byte, non tiene conto delle attese del telefono e segue un cambio di velocità senza saltare. È detto a passi adatti: pochi secondi, 35 s, 2 min 30 s, 14 min.',
+  'The time left counts from the first byte, leaves out the moments the phone waits and goes down like a clock, one second at a time, catching up with a change of speed without jumping about.':
+    'Il tempo rimasto si conta dal primo byte, non tiene conto delle attese del telefono e scende come un orologio, un secondo alla volta, seguendo un cambio di velocità senza saltare.',
+  'Already there? You choose, item by item':
+    'Ci sono già? Scegli tu, uno per uno',
+  'When some items are already at the destination, the copy window lists them and asks what to do with each one: replace it (folders are merged), keep both (the new one gets a name like “IMG (1).jpg”) or skip it. One already the same size is suggested to skip, so a copy that stopped can be finished without copying everything again.':
+    'Quando alcuni elementi sono già nella destinazione, la finestra della copia li elenca e chiede cosa fare con ciascuno: sostituirlo (le cartelle vengono unite), tenerli entrambi (il nuovo prende un nome come “IMG (1).jpg”) o saltarlo. Se uno ha già la stessa dimensione viene proposto di saltarlo, così una copia interrotta si finisce senza ricopiare tutto.',
+  'Steadier copies of big videos': 'Copie più solide dei video grandi',
+  'While a file is moving the app now waits up to a minute for a phone that goes quiet, instead of 15 seconds, so a short pause of the phone no longer breaks the USB connection. The arrow in the copy window points the way the files go.':
+    'Mentre un file passa, l’app ora aspetta fino a un minuto un telefono che si ferma, invece di 15 secondi, così una breve pausa del telefono non interrompe più la connessione USB. La freccia nella finestra della copia punta dove vanno i file.',
   'A running copy now has Cancel: it finishes the file it is on and stops there, so nothing is left half copied. What was copied stays, and Start again picks it up.':
     'Una copia in corso ora ha Annulla: finisce il file che sta copiando e si ferma lì, così niente resta copiato a metà. Quello già copiato resta, e Ricomincia la riprende.',
   'One big Material shape tells how the copy is going: it spins with the speed, leaves little shapes behind as it advances, waits with a pause when the phone stops or a file is already there, and bursts into a check when done. It shrinks into the pill and grows back without stretching.':
@@ -860,6 +867,33 @@ const italian = {
   paused: 'in pausa',
   '{time} left': '{time} rimasti',
   'a few seconds': 'pochi secondi',
+  'Your choice': 'Scegli tu',
+  'Copy nothing': 'Non copiare nulla',
+  Merge: 'Unisci',
+  'Keep both': 'Tieni entrambi',
+  Skip: 'Salta',
+  Folder: 'Cartella',
+  'Same size ({size}): probably already copied':
+    'Stessa dimensione ({size}): probabilmente è già copiato',
+  'Here {there}, new {new}': 'Qui {there}, nuovo {new}',
+  'the two folders are merged': 'le due cartelle vengono unite',
+  'the one in “{folder}” is replaced': 'quello in “{folder}” viene sostituito',
+  'the new one is copied as “{name}”': 'il nuovo viene copiato come “{name}”',
+  'it stays as it is': 'resta com’è',
+  '1 item is already in “{folder}”.': '1 elemento c’è già in “{folder}”.',
+  '{count} items are already in “{folder}”.':
+    '{count} elementi ci sono già in “{folder}”.',
+  'Choose what to do with each one; the copy starts when you press Continue.':
+    'Scegli cosa fare con ciascuno; la copia parte quando premi Continua.',
+  'For all': 'Per tutti',
+  '1 new': '1 nuovo',
+  '1 replaced': '1 sostituito',
+  '1 kept both': '1 tenuto in doppio',
+  '1 skipped': '1 saltato',
+  '{count} kept both': '{count} tenuti in doppio',
+  '{count} new': '{count} nuovi',
+  '{count} replaced': '{count} sostituiti',
+  '{count} skipped': '{count} saltati',
   'working out the time left': 'calcolo del tempo rimasto',
   '{sent} of {total} files copied': '{sent} di {total} file copiati',
   'stopped at {size}': 'fermata a {size}',

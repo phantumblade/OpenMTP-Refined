@@ -368,7 +368,7 @@ export class ShapeView {
 
 /* ---------- glyphs drawn as two strokes, so they can morph ---------- */
 
-const GLYPHS = {
+const RAW_GLYPHS = {
   arrowRight: [
     [
       [12.5, 6],
@@ -429,7 +429,71 @@ const GLYPHS = {
       [12, 18.4],
     ],
   ],
+  // a choice to make: the hook of a question mark and its dot
+  question: [
+    [
+      [8.4, 9],
+      [9.1, 6.5],
+      [11.4, 5.1],
+      [14.2, 5.4],
+      [15.7, 7.6],
+      [15, 9.9],
+      [12.4, 11.9],
+      [12, 14.2],
+    ],
+    [
+      [12, 18.6],
+      [12, 18.6],
+      [12, 18.6],
+    ],
+  ],
 };
+
+// the same arrow the other way: a copy toward the left pane
+RAW_GLYPHS.arrowLeft = RAW_GLYPHS.arrowRight.map((line) =>
+  line.map(([x, y]) => [24 - x, y])
+);
+
+// every stroke gets the same number of points (new ones go halfway along
+// the longest piece, so the drawing doesn't change), so any glyph can
+// morph into any other
+const GLYPH_POINTS = Math.max(
+  ...Object.values(RAW_GLYPHS).flatMap((lines) =>
+    lines.map((line) => line.length)
+  )
+);
+
+const spread = (line) => {
+  const points = line.map((point) => [...point]);
+
+  while (points.length < GLYPH_POINTS) {
+    let longest = 0;
+    let at = 0;
+
+    for (let i = 0; i < points.length - 1; i += 1) {
+      const length = Math.hypot(
+        points[i + 1][0] - points[i][0],
+        points[i + 1][1] - points[i][1]
+      );
+
+      if (length > longest) {
+        longest = length;
+        at = i;
+      }
+    }
+
+    points.splice(at + 1, 0, [
+      (points[at][0] + points[at + 1][0]) / 2,
+      (points[at][1] + points[at + 1][1]) / 2,
+    ]);
+  }
+
+  return points;
+};
+
+const GLYPHS = Object.fromEntries(
+  Object.entries(RAW_GLYPHS).map(([name, lines]) => [name, lines.map(spread)])
+);
 
 export class GlyphView {
   constructor(ticker, { size = 32, glyph = 'arrowRight', stroke = 2.4 } = {}) {
@@ -494,11 +558,9 @@ export class GlyphView {
     points.forEach((line, i) => {
       this.paths[i].setAttribute(
         'd',
-        `M${line[0][0].toFixed(2)} ${line[0][1].toFixed(
-          2
-        )}L${line[1][0].toFixed(2)} ${line[1][1].toFixed(
-          2
-        )}L${line[2][0].toFixed(2)} ${line[2][1].toFixed(2)}`
+        line
+          .map(([x, y], k) => `${k ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`)
+          .join('')
       );
       this.paths[i].setAttribute('transform', `rotate(${turn} 12 12)`);
     });

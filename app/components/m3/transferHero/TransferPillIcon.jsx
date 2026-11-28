@@ -66,7 +66,7 @@ export default class TransferPillIcon extends PureComponent {
   }
 
   sync(instant) {
-    const { phase, fraction = 0, stalled } = this.props;
+    const { phase, fraction = 0, stalled, towardLeft } = this.props;
     const running = phase === 'transferring' && !stalled;
     const indeterminate = phase === 'checking' || phase === 'preparing';
 
@@ -79,7 +79,8 @@ export default class TransferPillIcon extends PureComponent {
       this.shape.setShape(shapeFor(this.props));
     }
 
-    this.shape.spin = running ? 60 : 0;
+    // it turns the way the files go, like the dialog's
+    this.shape.spin = running ? (towardLeft ? -60 : 60) : 0;
   }
 
   render() {

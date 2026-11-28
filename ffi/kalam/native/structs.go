@@ -51,6 +51,8 @@ type UploadFilesInput struct {
 	Sources         []string `json:"sources"`
 	Destination     string   `json:"destination"`
 	PreprocessFiles bool     `json:"preprocessFiles"`
+	// a selected item copied under another name ("Keep both"): source -> name
+	Renames map[string]string `json:"renames"`
 }
 
 type DownloadFilesInput struct {
@@ -58,6 +60,8 @@ type DownloadFilesInput struct {
 	Sources         []string `json:"sources"`
 	Destination     string   `json:"destination"`
 	PreprocessFiles bool     `json:"preprocessFiles"`
+	// a selected item copied under another name ("Keep both"): source -> name
+	Renames map[string]string `json:"renames"`
 }
 
 type UploadPreprocessContainer struct {

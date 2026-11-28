@@ -245,6 +245,18 @@ export class FileExplorerRepository {
    * @param {string} storageId
    * @return {Promise<boolean>}
    */
+  async existingFiles({ deviceType, fileList, storageId }) {
+    if (deviceType === DEVICE_TYPE.mtp) {
+      checkIf(storageId, 'number');
+
+      return getMtpModeSetting() === MTP_MODE.legacy
+        ? this.legacyMtpDataSource.existingFiles({ fileList, storageId })
+        : this.kalamMtpDataSource.existingFiles({ fileList, storageId });
+    }
+
+    return this.localDataSource.existingFiles({ fileList });
+  }
+
   async filesExist({ deviceType, fileList, storageId }) {
     if (deviceType === DEVICE_TYPE.mtp) {
       checkIf(storageId, 'number');
@@ -291,6 +303,7 @@ export class FileExplorerRepository {
     deviceType,
     destination,
     fileList,
+    renames = null,
     direction,
     storageId,
     onError,
@@ -323,6 +336,7 @@ export class FileExplorerRepository {
             deviceType,
             destination,
             fileList,
+            renames,
             direction,
             storageId,
             onError,

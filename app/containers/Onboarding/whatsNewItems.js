@@ -20,12 +20,30 @@ export const WHATS_NEW_ITEMS = [
   },
   {
     since: '4.1.9',
+    weight: 65,
+    icon: 'library_add',
+    title: 'Already there? You choose, item by item',
+    chip: 'Already there? You choose, item by item',
+    description:
+      'When some items are already at the destination, the copy window lists them and asks what to do with each one: replace it (folders are merged), keep both (the new one gets a name like “IMG (1).jpg”) or skip it. One already the same size is suggested to skip, so a copy that stopped can be finished without copying everything again.',
+  },
+  {
+    since: '4.1.9',
+    weight: 60,
+    icon: 'usb',
+    title: 'Steadier copies of big videos',
+    chip: 'Steadier copies of big videos',
+    description:
+      'While a file is moving the app now waits up to a minute for a phone that goes quiet, instead of 15 seconds, so a short pause of the phone no longer breaks the USB connection. The arrow in the copy window points the way the files go.',
+  },
+  {
+    since: '4.1.9',
     weight: 50,
     icon: 'timer',
     title: 'A time left you can trust',
     chip: 'A time left you can trust',
     description:
-      'The time left counts from the first byte, leaves out the moments the phone waits and follows a change of speed without jumping about. It is said in steps that suit it: a few seconds, 35 s, 2 min 30 s, 14 min.',
+      'The time left counts from the first byte, leaves out the moments the phone waits and goes down like a clock, one second at a time, catching up with a change of speed without jumping about.',
   },
   {
     since: '4.1.9',

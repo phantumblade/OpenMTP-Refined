@@ -441,6 +441,7 @@ export class FakeKalam {
     storageId,
     sources,
     destination,
+    renames = null,
     preprocessFiles,
     onError,
     onPreprocess,
@@ -491,7 +492,7 @@ export class FakeKalam {
             });
           }
 
-          collect(node, path.join(destination, node.name));
+          collect(node, path.join(destination, renames?.[source] || node.name));
         } else {
           const walkLocal = (localPath, target) => {
             const stat = fs.statSync(localPath);
@@ -514,7 +515,10 @@ export class FakeKalam {
 
           walkLocal(
             source,
-            path.posix.join(destination, path.basename(source))
+            path.posix.join(
+              destination,
+              renames?.[source] || path.basename(source)
+            )
           );
         }
       });

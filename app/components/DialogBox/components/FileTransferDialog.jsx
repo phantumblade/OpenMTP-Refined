@@ -22,6 +22,11 @@ import { takeMorphOrigin } from '../../../helpers/sharedMorph';
 import { answerTransferConfirmation } from '../../../helpers/transferConfirmation';
 import { prefersReducedMotion } from '../../m3/transferHero/engine';
 import { formatTimeLeft, transferEta } from '../../../helpers/transferEta';
+import {
+  CONFLICT_CHOICE,
+  keepBothName,
+} from '../../../helpers/transferConflicts';
+import { getFileCategory } from '../../../helpers/fileExplorerIcons';
 
 // 54 s, 3 min 05 s, 1 h 12 min
 export const formatDuration = (ms) => {
@@ -76,13 +81,37 @@ const SUMMARY_SHAPES = [
 // File transfer dialog, Material 3 Expressive, "living shape": one big
 // Material shape inside a wavy progress ring tells the phase at a glance
 // (see TransferHero); under it the big number, the phases as a connected
-// group, and what to do. Waiting for "replace existing items?" happens here
-// too, with the copy shown as paused.
+// group, and what to do. When items are already at the destination, it
+// asks here what to do with each one (replace, keep both, skip).
+
+const CATEGORY_SYMBOL = {
+  folders: 'folder',
+  images: 'image',
+  videos: 'movie',
+  audio: 'music_note',
+  documents: 'description',
+  archives: 'folder_zip',
+  code: 'code',
+};
+
+const CHOICE_ORDER = [
+  CONFLICT_CHOICE.replace,
+  CONFLICT_CHOICE.keepBoth,
+  CONFLICT_CHOICE.skip,
+];
+
 class FileTransferDialog extends PureComponent {
   constructor(props) {
     super(props);
 
-    this.state = { now: Date.now(), countedUp: false };
+    // [choices]: what to do with each item already there, for [choicesFor]
+    // (the copy that asks)
+    this.state = {
+      now: Date.now(),
+      countedUp: false,
+      choices: {},
+      choicesFor: null,
+    };
   }
 
   componentDidMount() {
@@ -396,7 +425,7 @@ class FileTransferDialog extends PureComponent {
     }
 
     if (heroPhase === 'conflict') {
-      return { text: this.t('Copy paused') };
+      return { icon: 'help', text: this.t('Your choice') };
     }
 
     if (heroPhase === 'transferring' && stalled) {
@@ -419,7 +448,7 @@ class FileTransferDialog extends PureComponent {
     return (
       <ol className={styles.steps} aria-label={this.t('Transfer steps')}>
         {steps.map((item, index) => {
-          const paused = heroPhase === 'conflict' && index === 0;
+          const asking = heroPhase === 'conflict' && index === 0;
 
           return (
             <li
@@ -427,7 +456,7 @@ class FileTransferDialog extends PureComponent {
               className={classNames(styles.step, {
                 [styles.stepActive]: item.active,
                 [styles.stepDone]: item.complete,
-                [styles.stepPaused]: paused,
+                [styles.stepAsking]: asking,
               })}
             >
               <span className={styles.stepMark}>
@@ -443,10 +472,12 @@ class FileTransferDialog extends PureComponent {
                   <i />
                   <i />
                 </span>
-                <span className={styles.stepBars}>
-                  <i />
-                  <i />
-                </span>
+                <MaterialSymbol
+                  name="question_mark"
+                  size={15}
+                  weight={700}
+                  className={styles.stepAsk}
+                />
               </span>
               <span className={styles.stepLabel}>
                 {this.t(
@@ -461,6 +492,249 @@ class FileTransferDialog extends PureComponent {
           );
         })}
       </ol>
+    );
+  }
+
+  /* ---------- items already there ---------- */
+
+  conflicts = () => {
+    const { transfer } = this.props;
+
+    return Array.isArray(transfer.conflicts) ? transfer.conflicts : [];
+  };
+
+  choiceOf = (conflict) => {
+    const { transfer } = this.props;
+    const { choices, choicesFor } = this.state;
+    const picked =
+      choicesFor === transfer.sessionId ? choices[conflict.source] : null;
+
+    return picked || conflict.suggested || CONFLICT_CHOICE.replace;
+  };
+
+  currentChoices = () =>
+    Object.fromEntries(
+      this.conflicts().map((conflict) => [
+        conflict.source,
+        this.choiceOf(conflict),
+      ])
+    );
+
+  choose = (sources, choice) => {
+    const { transfer } = this.props;
+
+    this.setState(({ choices, choicesFor }) => ({
+      choicesFor: transfer.sessionId,
+      choices: {
+        ...(choicesFor === transfer.sessionId ? choices : {}),
+        ...Object.fromEntries(sources.map((source) => [source, choice])),
+      },
+    }));
+  };
+
+  // what the copy will do: new items, replaced, kept both, skipped
+  conflictPlan = () => {
+    const { transfer } = this.props;
+    const conflicts = this.conflicts();
+    const count = (choice) =>
+      conflicts.filter((conflict) => this.choiceOf(conflict) === choice).length;
+    const total = transfer.itemCount || 0;
+    const fresh = Math.max(0, total - conflicts.length);
+    const skipped = count(CONFLICT_CHOICE.skip);
+
+    return {
+      fresh,
+      replaced: count(CONFLICT_CHOICE.replace),
+      keptBoth: count(CONFLICT_CHOICE.keepBoth),
+      skipped,
+      copies: total - skipped,
+    };
+  };
+
+  choiceLabel = (choice, isFolder) =>
+    this.t(
+      {
+        [CONFLICT_CHOICE.replace]: isFolder ? 'Merge' : 'Replace',
+        [CONFLICT_CHOICE.keepBoth]: 'Keep both',
+        [CONFLICT_CHOICE.skip]: 'Skip',
+      }[choice]
+    );
+
+  choiceIcon = (choice) =>
+    ({
+      [CONFLICT_CHOICE.replace]: 'swap_horiz',
+      [CONFLICT_CHOICE.keepBoth]: 'library_add',
+      [CONFLICT_CHOICE.skip]: 'block',
+    }[choice]);
+
+  // a row's second line: how the two compare, then what will happen
+  conflictLine = (conflict, choice) => {
+    const { appLanguage, transfer } = this.props;
+    const size = (bytes) => formatStorageSize(bytes, appLanguage);
+    let about = null;
+
+    if (conflict.isFolder) {
+      about = this.t('Folder');
+    } else if (conflict.same) {
+      about = this.t('Same size ({size}): probably already copied', {
+        size: size(conflict.existingSize),
+      });
+    } else if (
+      Number.isFinite(conflict.existingSize) &&
+      Number.isFinite(conflict.sourceSize)
+    ) {
+      about = this.t('Here {there}, new {new}', {
+        there: size(conflict.existingSize),
+        new: size(conflict.sourceSize),
+      });
+    }
+
+    const outcome = {
+      [CONFLICT_CHOICE.replace]: conflict.isFolder
+        ? this.t('the two folders are merged')
+        : this.t('the one in “{folder}” is replaced', {
+            folder: baseName(transfer.destinationFolder || '') || '/',
+          }),
+      [CONFLICT_CHOICE.keepBoth]: this.t('the new one is copied as “{name}”', {
+        name: keepBothName(conflict.name, 1, conflict.isFolder),
+      }),
+      [CONFLICT_CHOICE.skip]: this.t('it stays as it is'),
+    }[choice];
+
+    return [about, outcome].filter(Boolean).join(' · ');
+  };
+
+  renderChoiceGroup({ value, onChange, isFolder, canKeepBoth, label, mixed }) {
+    const { classes: styles } = this.props;
+
+    return (
+      <span className={styles.choiceGroup} role="radiogroup" aria-label={label}>
+        {CHOICE_ORDER.filter(
+          (choice) => canKeepBoth || choice !== CONFLICT_CHOICE.keepBoth
+        ).map((choice) => {
+          const selected = !mixed && value === choice;
+
+          return (
+            <button
+              key={choice}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              className={classNames(styles.choice, {
+                [styles.choiceSelected]: selected,
+              })}
+              onClick={() => onChange(choice)}
+            >
+              <MaterialSymbol
+                name={selected ? 'check' : this.choiceIcon(choice)}
+                size={16}
+                weight={selected ? 700 : 500}
+              />
+              {this.choiceLabel(choice, isFolder)}
+            </button>
+          );
+        })}
+      </span>
+    );
+  }
+
+  renderConflicts() {
+    const { classes: styles, transfer } = this.props;
+    const conflicts = this.conflicts();
+    const canKeepBoth = transfer.canKeepBoth !== false;
+    const folder = baseName(transfer.destinationFolder || '') || '/';
+    const plan = this.conflictPlan();
+    const firstChoice = conflicts.length ? this.choiceOf(conflicts[0]) : null;
+    const allSame =
+      conflicts.length > 0 &&
+      conflicts.every((conflict) => this.choiceOf(conflict) === firstChoice);
+    const sources = conflicts.map((conflict) => conflict.source);
+    const counted = (count, one, many) =>
+      count > 0 && this.t(count === 1 ? one : many, { count });
+    const summary = [
+      counted(plan.fresh, '1 new', '{count} new'),
+      counted(plan.replaced, '1 replaced', '{count} replaced'),
+      counted(plan.keptBoth, '1 kept both', '{count} kept both'),
+      counted(plan.skipped, '1 skipped', '{count} skipped'),
+    ].filter(Boolean);
+
+    return (
+      <section className={styles.conflictPanel} aria-live="polite">
+        <div className={styles.conflictHead}>
+          <MaterialSymbol name="file_copy" size={22} fill={1} />
+          <span>
+            <b>
+              {this.t(
+                conflicts.length === 1
+                  ? '1 item is already in “{folder}”.'
+                  : '{count} items are already in “{folder}”.',
+                { count: conflicts.length, folder }
+              )}
+            </b>{' '}
+            {this.t(
+              'Choose what to do with each one; the copy starts when you press Continue.'
+            )}
+          </span>
+        </div>
+
+        {conflicts.length > 1 && (
+          <div className={styles.conflictAll}>
+            <span className={styles.conflictAllLabel}>{this.t('For all')}</span>
+            {this.renderChoiceGroup({
+              value: firstChoice,
+              mixed: !allSame,
+              isFolder: conflicts.every((conflict) => conflict.isFolder),
+              canKeepBoth,
+              label: this.t('For all'),
+              onChange: (choice) => this.choose(sources, choice),
+            })}
+          </div>
+        )}
+
+        <ul className={styles.conflictList}>
+          {conflicts.map((conflict) => {
+            const choice = this.choiceOf(conflict);
+            const category = getFileCategory({
+              name: conflict.name,
+              isFolder: conflict.isFolder,
+            });
+
+            return (
+              <li
+                key={conflict.source}
+                className={classNames(styles.conflictRow, {
+                  [styles.conflictRowSkipped]: choice === CONFLICT_CHOICE.skip,
+                })}
+              >
+                <span className={styles.conflictIcon}>
+                  <MaterialSymbol
+                    name={CATEGORY_SYMBOL[category.id] || 'draft'}
+                    size={20}
+                    fill={1}
+                  />
+                </span>
+                <span className={styles.conflictText}>
+                  <span className={styles.conflictName}>{conflict.name}</span>
+                  <span className={styles.conflictMeta}>
+                    {this.conflictLine(conflict, choice)}
+                  </span>
+                </span>
+                {this.renderChoiceGroup({
+                  value: choice,
+                  isFolder: conflict.isFolder,
+                  canKeepBoth,
+                  label: conflict.name,
+                  onChange: (next) => this.choose([conflict.source], next),
+                })}
+              </li>
+            );
+          })}
+        </ul>
+
+        {summary.length > 0 && (
+          <div className={styles.conflictSummary}>{summary.join(' · ')}</div>
+        )}
+      </section>
     );
   }
 
@@ -516,10 +790,14 @@ class FileTransferDialog extends PureComponent {
           </M3Button>
           <M3Button
             variant="filled"
-            icon="swap_horiz"
-            onClick={() => answerTransferConfirmation(true)}
+            icon={this.conflictPlan().copies > 0 ? 'arrow_forward' : 'done'}
+            onClick={() =>
+              answerTransferConfirmation({ choices: this.currentChoices() })
+            }
           >
-            {this.t('Replace and merge')}
+            {this.conflictPlan().copies > 0
+              ? this.t('Continue')
+              : this.t('Copy nothing')}
           </M3Button>
         </>
       );
@@ -620,6 +898,7 @@ class FileTransferDialog extends PureComponent {
             fraction={this.progress() / 100}
             stalled={stalled || Boolean(transfer.cancelling)}
             speed={Number(transfer.speed) || 0}
+            towardLeft={transfer.destinationDeviceType === 'local'}
             badge={this.badge(heroPhase, stalled)}
           />
 
@@ -655,24 +934,7 @@ class FileTransferDialog extends PureComponent {
             </div>
           )}
 
-          {heroPhase === 'conflict' && (
-            <div className={styles.conflictBox} role="alert">
-              <MaterialSymbol name="file_copy" size={22} fill={1} />
-              <span>
-                <b>
-                  {this.t(
-                    'Items with the same name are already in “{folder}”.',
-                    {
-                      folder: baseName(transfer.destinationFolder || '') || '/',
-                    }
-                  )}
-                </b>{' '}
-                {this.t(
-                  'The copy waits for your choice: if you continue, files are replaced and folders merged.'
-                )}
-              </span>
-            </div>
-          )}
+          {heroPhase === 'conflict' && this.renderConflicts()}
 
           {heroPhase === 'completed' && this.renderSummary()}
 

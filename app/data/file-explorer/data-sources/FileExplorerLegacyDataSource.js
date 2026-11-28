@@ -628,6 +628,27 @@ export class FileExplorerLegacyDataSource {
    * @param {string} storageId
    * @return {Promise<boolean>}
    */
+  async existingFiles({ fileList, storageId }) {
+    try {
+      const existing = [];
+
+      for (let i = 0; i < (fileList || []).length; i += 1) {
+        const fullPath = path.resolve(fileList[i]);
+
+        // eslint-disable-next-line no-await-in-loop
+        if (await this._checkMtpFileExists(fullPath, storageId)) {
+          existing.push(fullPath);
+        }
+      }
+
+      return { data: existing, error: null };
+    } catch (e) {
+      log.error(e);
+
+      return { data: null, error: e };
+    }
+  }
+
   async filesExist({ fileList, storageId }) {
     try {
       if (!isArray(fileList)) {

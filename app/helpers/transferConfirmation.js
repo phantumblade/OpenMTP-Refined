@@ -13,14 +13,18 @@ export const waitForTransferConfirmation = (sessionId, answer) => {
 export const hasTransferConfirmation = (sessionId) =>
   Boolean(pending && (!sessionId || pending.sessionId === sessionId));
 
-// [replace]: true to replace and merge, false to cancel the copy
-export const answerTransferConfirmation = (replace) => {
+// [answer]: false to cancel the copy; true to replace and merge
+// everything; { choices: { source: 'replace' | 'keepBoth' | 'skip' } } to
+// say it item by item (see helpers/transferConflicts)
+export const answerTransferConfirmation = (answer) => {
   const current = pending;
 
   pending = null;
 
   if (current) {
-    current.answer(Boolean(replace));
+    current.answer(
+      answer && typeof answer === 'object' ? answer : Boolean(answer)
+    );
   }
 
   return Boolean(current);

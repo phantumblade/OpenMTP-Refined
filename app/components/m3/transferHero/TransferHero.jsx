@@ -160,6 +160,14 @@ class TransferHero extends PureComponent {
     };
   }
 
+  // the arrow points where the files go: toward the Mac's pane (left) or
+  // the phone's (right)
+  arrow = () => {
+    const { towardLeft } = this.props;
+
+    return towardLeft ? 'arrowLeft' : 'arrowRight';
+  };
+
   /* ---------- phases ---------- */
 
   enter(next, prev, { instant }) {
@@ -183,12 +191,12 @@ class TransferHero extends PureComponent {
         ring.flatten(false);
         break;
       case 'conflict':
-        // the copy waits: the ring stops empty and flat, the shape shows a
-        // pause and breathes
+        // the copy asks before it starts: the ring stays empty and flat,
+        // the shape shows a question mark and breathes
         shape.spin = 0;
         shape.setShape('Cookie4Sided', { turn: 45 });
         shape.setFill(color('tertiary-container'));
-        this.showGlyph(true, 'pause', color('on-tertiary-container'));
+        this.showGlyph(true, 'question', color('on-tertiary-container'));
         ring.indeterminate = false;
         ring.set(0, { instant: true });
         ring.flatten(true);
@@ -256,7 +264,7 @@ class TransferHero extends PureComponent {
     } else {
       shape.setShape('Cookie9Sided', { cfg: SPRING.defaultSpatial });
       shape.setFill(color('primary-container'));
-      this.showGlyph(true, 'arrowRight', color('on-primary-container'));
+      this.showGlyph(true, this.arrow(), color('on-primary-container'));
       ring.setColor(color('primary'));
       shape.scale = 1;
 
@@ -625,7 +633,14 @@ class TransferHero extends PureComponent {
   /* ---------- every frame ---------- */
 
   frame = (now, dt) => {
-    const { phase, fraction = 0, stalled, speed = 0, paused } = this.props;
+    const {
+      phase,
+      fraction = 0,
+      stalled,
+      speed = 0,
+      paused,
+      towardLeft,
+    } = this.props;
     const { ring, shape } = this;
     const waiting =
       phase === 'conflict' || (phase === 'transferring' && stalled);
@@ -641,7 +656,9 @@ class TransferHero extends PureComponent {
         : 1 + 0.045 * Math.sin(this.breath / 420);
     } else if (phase === 'transferring') {
       shape.scale = 1;
-      shape.spin = Math.min(140, Math.max(20, speed * 1.4));
+      // it turns the way the files go
+      shape.spin =
+        Math.min(140, Math.max(20, speed * 1.4)) * (towardLeft ? -1 : 1);
 
       if (this.bitAt === null || fraction < this.bitAt) {
         this.bitAt = fraction;

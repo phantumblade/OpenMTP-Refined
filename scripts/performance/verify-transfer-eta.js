@@ -5,21 +5,19 @@ const {
 } = require('../../app/helpers/transferEta');
 
 // The time left of a copy: it starts at the first byte, doesn't swing with
-// the chunk-by-chunk speed, keeps still while the phone pauses and is said
-// in steps that don't flicker.
+// the chunk-by-chunk speed, keeps still while the phone pauses and goes
+// down like a clock, one second per second.
 
 const MB = 1e6;
 
 function formats() {
-  assert.strictEqual(formatTimeLeft(4), 'a few seconds');
-  assert.strictEqual(formatTimeLeft(31), '35 s');
-  assert.strictEqual(formatTimeLeft(58), '55 s');
-  assert.strictEqual(formatTimeLeft(60), '1 min');
-  assert.strictEqual(formatTimeLeft(75), '1 min 30 s');
+  assert.strictEqual(formatTimeLeft(3.2), 'a few seconds');
+  assert.strictEqual(formatTimeLeft(30.4), '31 s');
+  assert.strictEqual(formatTimeLeft(59.5), '1 min 00 s');
+  assert.strictEqual(formatTimeLeft(64.1), '1 min 05 s');
   assert.strictEqual(formatTimeLeft(150), '2 min 30 s');
-  assert.strictEqual(formatTimeLeft(14 * 60 - 20), '14 min');
-  assert.strictEqual(formatTimeLeft(3600), '1 h');
-  assert.strictEqual(formatTimeLeft(4200), '1 h 10 min');
+  assert.strictEqual(formatTimeLeft(3599.2), '1 h 00 min');
+  assert.strictEqual(formatTimeLeft(3900), '1 h 05 min');
 }
 
 // a 1.2 GB copy at about 30 MB/s that jitters ±40% chunk by chunk, after
@@ -71,13 +69,24 @@ function steadyCopy() {
     `first guess ${shown[0].seconds} vs ${firstReal}`
   );
 
-  // it goes down with the clock and never jumps back up by much
+  // it goes down like a clock: each second lasts about a second, never
+  // standing still and never skipping ahead
   for (let i = 1; i < shown.length; i += 1) {
     const dt = (shown[i].now - shown[i - 1].now) / 1000;
-    const rise = shown[i].seconds - (shown[i - 1].seconds - dt);
+    const drop = shown[i - 1].seconds - shown[i].seconds;
 
-    assert.ok(rise < 0.5, `jumped up by ${rise}s at ${shown[i].now}`);
+    if (shown[i - 1].seconds > 1) {
+      assert.ok(
+        drop >= dt * 0.59 && drop <= dt * 1.41,
+        `went ${drop}s in ${dt}s at ${shown[i].now}`
+      );
+    }
   }
+
+  // and it ends about when the copy does
+  const last = shown[shown.length - 1];
+
+  assert.ok(last.seconds < 4, `still ${last.seconds}s at the end`);
 }
 
 // small photos then a big video: the speed changes and the guess follows

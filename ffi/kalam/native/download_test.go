@@ -20,7 +20,7 @@ func TestDownloadDestination(t *testing.T) {
 	}
 
 	for _, c := range cases {
-		if got := downloadDestination(c.object, c.source, c.root); got != c.want {
+		if got := downloadDestination(c.object, c.source, c.root, ""); got != c.want {
 			t.Errorf("downloadDestination(%q, %q, %q) = %q, want %q", c.object, c.source, c.root, got, c.want)
 		}
 	}

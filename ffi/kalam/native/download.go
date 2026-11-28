@@ -189,7 +189,7 @@ func makeLocalFolder(dir string, modTime time.Time) error {
 }
 
 func downloadFilesFast(dev *mtp.Device, storageId uint32, sources []string, destination string,
-	preprocessFiles bool, preprocessCb mtpx.MtpPreprocessCb, progressCb mtpx.ProgressCb) error {
+	renames map[string]string, preprocessFiles bool, preprocessCb mtpx.MtpPreprocessCb, progressCb mtpx.ProgressCb) error {
 	cache := newPhoneFolderCache(dev, storageId)
 	destinationRoot := filepath.Clean(destination)
 
@@ -216,7 +216,7 @@ func downloadFilesFast(dev *mtp.Device, storageId uint32, sources []string, dest
 			err = cache.walk(fi, func(entry *mtpx.FileInfo) error {
 				return visit(downloadItem{
 					fi:          entry,
-					destination: downloadDestination(entry.FullPath, fi.FullPath, destinationRoot),
+					destination: downloadDestination(entry.FullPath, fi.FullPath, destinationRoot, renames[source]),
 				})
 			})
 			if err != nil {
@@ -273,7 +273,9 @@ func downloadFilesFast(dev *mtp.Device, storageId uint32, sources []string, dest
 			return progressCb(&pInfo, nil)
 		}
 
+		restoreTimeout := withDataTimeout(dev)
 		err = dev.GetObject(fi.ObjectId, f, report)
+		restoreTimeout()
 		closeErr := f.Close()
 
 		if err != nil {
@@ -345,10 +347,41 @@ func downloadFilesFast(dev *mtp.Device, storageId uint32, sources []string, dest
 // Where an object of the phone lands on the Mac: the selected item
 // [sourcePath] goes into [destinationRoot], and what's inside it keeps its
 // place below.
-func downloadDestination(objectPath, sourcePath, destinationRoot string) string {
+func downloadDestination(objectPath, sourcePath, destinationRoot, rename string) string {
 	relative := strings.TrimPrefix(path.Clean(objectPath), path.Dir(path.Clean(sourcePath)))
 
-	return filepath.Join(destinationRoot, filepath.FromSlash(relative))
+	return filepath.Join(destinationRoot, filepath.FromSlash(renameTop(relative, rename)))
+}
+
+// "/IMG_1.jpg" -> "/IMG_1 (1).jpg", "/Foto/a.jpg" -> "/Foto (1)/a.jpg": the
+// selected item takes its new name, what's inside it keeps its own
+func renameTop(relative, rename string) string {
+	if rename == "" {
+		return relative
+	}
+
+	trimmed := strings.TrimPrefix(relative, "/")
+	if i := strings.Index(trimmed, "/"); i >= 0 {
+		return "/" + rename + trimmed[i:]
+	}
+
+	return "/" + rename
+}
+
+// While a file's data moves, the phone can go quiet for a while (it is
+// reading a big video, or busy with something else): wait for it up to a
+// minute, like libmtp does, instead of the 15 seconds kept for commands.
+// Giving up in the middle of a file leaves the USB session broken, and the
+// phone has to be plugged in again.
+const dataTimeoutMs = 60000
+
+func withDataTimeout(dev *mtp.Device) (restore func()) {
+	previous := dev.Timeout
+	if previous < dataTimeoutMs {
+		dev.Timeout = dataTimeoutMs
+	}
+
+	return func() { dev.Timeout = previous }
 }
 
 // MB/s of the last chunk, like go-mtpx reports it
