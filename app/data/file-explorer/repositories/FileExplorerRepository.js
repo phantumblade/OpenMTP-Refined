@@ -338,6 +338,23 @@ export class FileExplorerRepository {
   }
 
   /**
+   * description - Stop the running copy before its next file (Kalam only)
+   *
+   * @param {string} deviceType
+   * @return {boolean}
+   */
+  cancelTransfer({ deviceType }) {
+    if (
+      deviceType === DEVICE_TYPE.mtp &&
+      getMtpModeSetting() !== MTP_MODE.legacy
+    ) {
+      return this.kalamMtpDataSource.cancelTransfer();
+    }
+
+    return false;
+  }
+
+  /**
    * description: fetch the data for generating bug/error reports
    *
    * @param {string} deviceType

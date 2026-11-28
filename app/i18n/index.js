@@ -110,6 +110,9 @@ const italian = {
   'A lighter Sort by bar': 'Barra Ordina per più leggera',
   'A calmer green': 'Un verde più equilibrato',
   'A copy window that comes alive': 'Una finestra di copia che prende vita',
+  'Stop a copy': 'Ferma una copia',
+  'A running copy now has Cancel: it finishes the file it is on and stops there, so nothing is left half copied. What was copied stays, and Start again picks it up.':
+    'Una copia in corso ora ha Annulla: finisce il file che sta copiando e si ferma lì, così niente resta copiato a metà. Quello già copiato resta, e Ricomincia la riprende.',
   'One big Material shape tells how the copy is going: it spins with the speed, leaves little shapes behind as it advances, waits with a pause when the phone stops or a file is already there, and bursts into a check when done. It shrinks into the pill and grows back without stretching.':
     'Una grande forma Material racconta come va la copia: gira con la velocità, lascia piccole forme mentre avanza, aspetta con una pausa quando il telefono si ferma o un file c’è già, e si apre in una spunta alla fine. Si riduce nella pillola e torna grande senza deformarsi.',
   'A new typeface: Allo': 'Un nuovo carattere: Allo',
@@ -834,6 +837,17 @@ const italian = {
   Typeface: 'Carattere',
   System: 'Di sistema',
   // transfer dialog ("living shape")
+  'Transfer cancelled': 'Copia annullata',
+  Cancelled: 'Annullata',
+  Stopping: 'In arresto',
+  'Stopping…': 'Mi fermo…',
+  'Start again': 'Ricomincia',
+  'Finishing the current file, then stopping…':
+    'Finisco il file in corso, poi mi fermo…',
+  'of {total} files': 'di {total} file',
+  'copied before stopping': 'copiati prima di fermarsi',
+  'The files already copied stay in “{folder}”. To finish the copy, press Start again: you will be asked whether to replace the ones already there.':
+    'I file già copiati restano in “{folder}”. Per finire la copia premi Ricomincia: ti chiederò se sostituire quelli già presenti.',
   'Waiting for the device': 'In attesa del dispositivo',
   'Some items are already here': 'Alcuni elementi ci sono già',
   'Looking at “{folder}”': 'Controllo di “{folder}”',

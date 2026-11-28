@@ -242,6 +242,32 @@ export const retryDevTransfer = () => {
   return true;
 };
 
+// "Cancel" on a made-up copy: like the real one, it finishes the file it
+// is on (a second or so), then stops
+export const cancelDevTransfer = () => {
+  if (!current) {
+    return;
+  }
+
+  const { dispatch } = current;
+
+  dispatch(setFileTransferProgress({ cancelling: true }));
+  current.timeouts.push(
+    setTimeout(() => {
+      stopTimers();
+      clearTransferConfirmation();
+      dispatch(
+        setFileTransferProgress({
+          phase: FILE_TRANSFER_PHASE.cancelled,
+          cancelling: false,
+          completedAt: Date.now(),
+          lastActivityAt: Date.now(),
+        })
+      );
+    }, 1300)
+  );
+};
+
 export const stopDevTransfer = () => {
   stopTimers();
   clearTransferConfirmation();

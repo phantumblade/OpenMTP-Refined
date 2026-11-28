@@ -19,4 +19,5 @@ export const MTP_ERROR = {
   ErrorDeviceChanged: 'ErrorDeviceChanged',
   ErrorMtpLockExists: 'ErrorMtpLockExists',
   ErrorMtpDetectFailed: 'ErrorMtpDetectFailed',
+  ErrorTransferCancelled: 'ErrorTransferCancelled',
 };

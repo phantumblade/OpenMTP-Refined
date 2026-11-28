@@ -20,6 +20,7 @@ import { translate } from '../../../i18n';
 import { handOffDragStack } from '../../../helpers/dragStack';
 import { takeMorphOrigin } from '../../../helpers/sharedMorph';
 import { answerTransferConfirmation } from '../../../helpers/transferConfirmation';
+import { prefersReducedMotion } from '../../m3/transferHero/engine';
 
 // 54 s, 3 min 05 s, 1 h 12 min
 export const formatDuration = (ms) => {
@@ -52,6 +53,7 @@ const HERO_PHASE = {
   [FILE_TRANSFER_PHASE.transferring]: 'transferring',
   [FILE_TRANSFER_PHASE.completed]: 'completed',
   [FILE_TRANSFER_PHASE.failed]: 'failed',
+  [FILE_TRANSFER_PHASE.cancelled]: 'cancelled',
 };
 
 // "1,78 GB" -> ["1,78", "GB"]: the summary sets the unit smaller
@@ -79,11 +81,12 @@ class FileTransferDialog extends PureComponent {
   constructor(props) {
     super(props);
 
-    this.state = { now: Date.now() };
+    this.state = { now: Date.now(), countedUp: false };
   }
 
   componentDidMount() {
     this.syncActivityTimer();
+    this.syncCountUp();
   }
 
   componentDidUpdate(previousProps) {
@@ -96,12 +99,36 @@ class FileTransferDialog extends PureComponent {
       previousTransfer.phase !== transfer.phase
     ) {
       this.syncActivityTimer();
+      this.syncCountUp();
     }
   }
 
   componentWillUnmount() {
     this.stopActivityTimer();
+    clearTimeout(this.countUpTimer);
   }
+
+  // the summary's numbers roll up from zero once the tiles are out
+  syncCountUp = () => {
+    const { transfer } = this.props;
+    const { countedUp } = this.state;
+    const done = transfer.phase === FILE_TRANSFER_PHASE.completed;
+
+    clearTimeout(this.countUpTimer);
+
+    if (!done) {
+      if (countedUp) {
+        this.setState({ countedUp: false });
+      }
+
+      return;
+    }
+
+    this.countUpTimer = setTimeout(
+      () => this.setState({ countedUp: true }),
+      prefersReducedMotion() ? 0 : 420
+    );
+  };
 
   t = (key, values) => {
     const { appLanguage } = this.props;
@@ -165,12 +192,18 @@ class FileTransferDialog extends PureComponent {
         [FILE_TRANSFER_PHASE.transferring]: 'Transfer in progress',
         [FILE_TRANSFER_PHASE.completed]: 'Transfer completed',
         [FILE_TRANSFER_PHASE.failed]: 'Transfer failed',
+        [FILE_TRANSFER_PHASE.cancelled]: 'Transfer cancelled',
       }[transfer.phase] || 'File transfer'
     );
   };
 
   getActivityText = () => {
+    const { transfer } = this.props;
     const seconds = this.silentSeconds();
+
+    if (transfer.cancelling) {
+      return this.t('Finishing the current file, then stopping…');
+    }
 
     if (seconds < STALL_SECONDS) {
       return this.t('Operation active');
@@ -308,6 +341,12 @@ class FileTransferDialog extends PureComponent {
             .join(' · '),
           error: true,
         };
+      case 'cancelled':
+        return {
+          value: String(filesSent),
+          unit: this.t('of {total} files', { total: totalFiles }),
+          meta: this.t('copied before stopping'),
+        };
       default:
         return null;
     }
@@ -346,6 +385,16 @@ class FileTransferDialog extends PureComponent {
   };
 
   badge = (heroPhase, stalled) => {
+    const { transfer } = this.props;
+
+    if (transfer.cancelling && heroPhase !== 'cancelled') {
+      return { text: this.t('Stopping') };
+    }
+
+    if (heroPhase === 'cancelled') {
+      return { tone: 'neutral', icon: 'block', text: this.t('Cancelled') };
+    }
+
     if (heroPhase === 'conflict') {
       return { text: this.t('Copy paused') };
     }
@@ -417,6 +466,7 @@ class FileTransferDialog extends PureComponent {
 
   renderSummary() {
     const { classes: styles } = this.props;
+    const { countedUp } = this.state;
 
     return (
       <dl className={styles.summary}>
@@ -430,7 +480,7 @@ class FileTransferDialog extends PureComponent {
               className={styles.summaryShape}
             />
             <dd className={styles.summaryValue}>
-              {value}
+              <SlotText text={countedUp ? value : value.replace(/\d/g, '0')} />
               {unit && <small>{unit}</small>}
             </dd>
             <dt className={styles.summaryLabel}>{label}</dt>
@@ -443,6 +493,7 @@ class FileTransferDialog extends PureComponent {
   renderActions(heroPhase, active) {
     const {
       classes: styles,
+      onCancel,
       onClose,
       onMinimize,
       onRetry,
@@ -473,10 +524,27 @@ class FileTransferDialog extends PureComponent {
         </>
       );
     } else if (active) {
-      buttons = onMinimize && (
-        <M3Button variant="text" icon="close_fullscreen" onClick={onMinimize}>
-          {this.t('Continue in the background')}
-        </M3Button>
+      buttons = (
+        <>
+          {onCancel && (
+            <M3Button
+              variant="text"
+              disabled={Boolean(transfer.cancelling)}
+              onClick={onCancel}
+            >
+              {transfer.cancelling ? this.t('Stopping…') : this.t('Cancel')}
+            </M3Button>
+          )}
+          {onMinimize && (
+            <M3Button
+              variant="text"
+              icon="close_fullscreen"
+              onClick={onMinimize}
+            >
+              {this.t('Continue in the background')}
+            </M3Button>
+          )}
+        </>
       );
     } else {
       buttons = (
@@ -484,6 +552,11 @@ class FileTransferDialog extends PureComponent {
           {heroPhase === 'failed' && (
             <M3Button variant="tonal" icon="replay" onClick={onRetry}>
               {this.t('Try again')}
+            </M3Button>
+          )}
+          {heroPhase === 'cancelled' && (
+            <M3Button variant="tonal" icon="replay" onClick={onRetry}>
+              {this.t('Start again')}
             </M3Button>
           )}
           <M3Button variant="filled" onClick={onClose}>
@@ -545,7 +618,7 @@ class FileTransferDialog extends PureComponent {
           <TransferHero
             phase={heroPhase}
             fraction={this.progress() / 100}
-            stalled={stalled}
+            stalled={stalled || Boolean(transfer.cancelling)}
             speed={Number(transfer.speed) || 0}
             badge={this.badge(heroPhase, stalled)}
           />
@@ -607,6 +680,20 @@ class FileTransferDialog extends PureComponent {
             <div className={styles.noteBox}>
               <MaterialSymbol name="info" size={22} />
               <span>{transfer.note}</span>
+            </div>
+          )}
+
+          {heroPhase === 'cancelled' && (
+            <div className={styles.noteBox}>
+              <MaterialSymbol name="info" size={22} />
+              <span>
+                {this.t(
+                  'The files already copied stay in “{folder}”. To finish the copy, press Start again: you will be asked whether to replace the ones already there.',
+                  {
+                    folder: baseName(transfer.destinationFolder || '') || '/',
+                  }
+                )}
+              </span>
             </div>
           )}
 

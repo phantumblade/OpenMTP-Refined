@@ -180,6 +180,7 @@ class TransferCenter extends PureComponent {
         [FILE_TRANSFER_PHASE.transferring]: 'Transfer in progress',
         [FILE_TRANSFER_PHASE.completed]: 'Transfer completed',
         [FILE_TRANSFER_PHASE.failed]: 'Transfer failed',
+        [FILE_TRANSFER_PHASE.cancelled]: 'Transfer cancelled',
       }[transfer.phase] || 'File transfer'
     );
   };
@@ -193,6 +194,7 @@ class TransferCenter extends PureComponent {
 
     const active = isTransferPhaseActive(transfer.phase);
     const failed = transfer.phase === FILE_TRANSFER_PHASE.failed;
+    const cancelled = transfer.phase === FILE_TRANSFER_PHASE.cancelled;
     const transferring = transfer.phase === FILE_TRANSFER_PHASE.transferring;
 
     return (
@@ -201,8 +203,9 @@ class TransferCenter extends PureComponent {
         data-transfer-pill
         type="button"
         className={classNames(classes.pill, {
-          [classes.pillDone]: !active && !failed,
+          [classes.pillDone]: !active && !failed && !cancelled,
           [classes.pillFailed]: failed,
+          [classes.pillCancelled]: cancelled,
         })}
         onClick={this.expand}
         aria-label={`${this.phaseLabel()}. ${this.t('Show details')}`}
@@ -214,6 +217,7 @@ class TransferCenter extends PureComponent {
             }[transfer.phase] || transfer.phase
           }
           fraction={this.percent() / 100}
+          stalled={Boolean(transfer.cancelling)}
         />
         <span className={classes.pillText}>{this.phaseLabel()}</span>
         {transferring && (
@@ -408,6 +412,7 @@ class TransferCenter extends PureComponent {
   renderEntry(entry) {
     const { classes, appLanguage } = this.props;
     const failed = entry.status === 'failed';
+    const cancelled = entry.status === 'cancelled';
     const toPhone = entry.destinationDeviceType === DEVICE_TYPE.mtp;
     const seconds = entry.elapsedMs / 1000;
     const speed =
@@ -471,7 +476,18 @@ class TransferCenter extends PureComponent {
                 : this.t('Transfer failed')}
             </span>
           ) : (
-            <span className={classes.entryMeta}>{summary.join(' · ')}</span>
+            <span className={classes.entryMeta}>
+              {(cancelled
+                ? [
+                    this.t('Cancelled'),
+                    this.t('{sent} of {total} files copied', {
+                      sent: entry.filesSent || 0,
+                      total: entry.itemCount,
+                    }),
+                  ]
+                : summary
+              ).join(' · ')}
+            </span>
           )}
           <div className={classes.chips}>
             {canOpen && (

@@ -277,7 +277,16 @@ const contentFor = (name, index) =>
 
 /* ---------- the Kalam-like API ---------- */
 
+let cancelRequested = false;
+
 export class FakeKalam {
+  // like Kalam: the copy stops before its next file
+  cancelTransfer() {
+    cancelRequested = true;
+
+    return true;
+  }
+
   async initialize() {
     const { fakePhoneConnection, fakePhoneModel } = getDevOptions();
 
@@ -439,6 +448,19 @@ export class FakeKalam {
     onCompleted,
   }) {
     const { fakeTransferProblem, fakeTransferSpeed } = getDevOptions();
+    const cancelled = () => {
+      if (!cancelRequested) {
+        return null;
+      }
+
+      const result = fail('ErrorTransferCancelled', 'transfer cancelled');
+
+      onError(result);
+
+      return result;
+    };
+
+    cancelRequested = false;
     const speed = (FAKE_TRANSFER_SPEEDS[fakeTransferSpeed] || 38) * MB;
     const download = direction === 'download';
     const items = [];
@@ -559,6 +581,12 @@ export class FakeKalam {
 
     for (let index = 0; index < items.length; index += 1) {
       const item = items[index];
+      // between two files: the only place a copy stops
+      const stop = cancelled();
+
+      if (stop) {
+        return stop;
+      }
 
       if (item.folder) {
         if (download) {

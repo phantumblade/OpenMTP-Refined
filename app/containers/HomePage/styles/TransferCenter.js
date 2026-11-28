@@ -53,6 +53,10 @@ export const styles = (theme) => {
       backgroundColor: m3.errorContainer,
       color: m3.onErrorContainer,
     },
+    pillCancelled: {
+      backgroundColor: m3.surfaceContainerHighest,
+      color: m3.onSurface,
+    },
     '@keyframes pillIn': {
       from: {
         opacity: 0,

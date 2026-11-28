@@ -6,6 +6,8 @@ export const FILE_TRANSFER_PHASE = {
   transferring: 'transferring',
   completed: 'completed',
   failed: 'failed',
+  // stopped by the user, between two files
+  cancelled: 'cancelled',
 };
 
 const activePhases = new Set([
@@ -19,6 +21,8 @@ export const initialFileTransferProgress = {
   toggle: false,
   // the transfer goes on while its dialog is reduced to the floating pill
   minimized: false,
+  // "Cancel" was pressed: the copy stops before its next file
+  cancelling: false,
   sessionId: null,
   phase: FILE_TRANSFER_PHASE.idle,
   route: null,
@@ -65,9 +69,11 @@ export function isTransferPhaseActive(phase) {
 }
 
 export function isTransferPhaseTerminal(phase) {
-  return [FILE_TRANSFER_PHASE.completed, FILE_TRANSFER_PHASE.failed].includes(
-    phase
-  );
+  return [
+    FILE_TRANSFER_PHASE.completed,
+    FILE_TRANSFER_PHASE.failed,
+    FILE_TRANSFER_PHASE.cancelled,
+  ].includes(phase);
 }
 
 export function normalizeTransferError(
@@ -127,8 +133,13 @@ export function transferStepStates(phase) {
 // copy reports its progress several times a second, and carrying the
 // `minimized` it started with would bring the dialog back right after
 // "Continue in the background".
-export const progressUpdate = ({ minimized: _minimized, ...progress }) =>
-  progress;
+// The same for `cancelling`, set by the user's "Cancel" while the copy goes
+// on until its next file.
+export const progressUpdate = ({
+  minimized: _minimized,
+  cancelling: _cancelling,
+  ...progress
+}) => progress;
 
 export function resetTransferProgress(fileTransfer) {
   return {

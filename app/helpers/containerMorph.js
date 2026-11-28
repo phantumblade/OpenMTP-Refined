@@ -91,8 +91,13 @@ const flyCore = (core, from, to, t) => {
   ghost.style.cssText = `position:fixed;left:0;top:0;width:${size}px;height:${size}px;margin:0;pointer-events:none;z-index:1302;transform-origin:center`;
   document.body.appendChild(ghost);
 
+  let target = to;
+  const move = ghost.animate(
+    [{ transform: at(from) }, { transform: at(to) }],
+    t
+  );
   const anims = [
-    ghost.animate([{ transform: at(from) }, { transform: at(to) }], t),
+    move,
     // it hands over to the real shape at the other end
     ghost.animate(
       [
@@ -105,7 +110,21 @@ const flyCore = (core, from, to, t) => {
     ),
   ];
 
-  return { node: ghost, anims };
+  // follow the real shape if it moves while the copy flies to it
+  const retarget = (rect) => {
+    if (
+      Math.abs(rect.left - target.left) + Math.abs(rect.top - target.top) >
+      0.5
+    ) {
+      target = rect;
+      move.effect.setKeyframes([
+        { transform: at(from) },
+        { transform: at(target) },
+      ]);
+    }
+  };
+
+  return { node: ghost, anims, retarget };
 };
 
 const HAND_OVER = [
@@ -177,6 +196,15 @@ export const morphDialogToPill = (paper, backdrop) => {
 
   waitForPill()
     .then((pill) => {
+      if (pill) {
+        // measured at rest: its own entrance (it grows from 80%) would give
+        // a smaller rect, and the surface would land short of it
+        pill.style.animation = 'none';
+        pill.style.transition = 'none';
+        // eslint-disable-next-line no-void
+        void pill.offsetWidth;
+      }
+
       // no pill (e.g. the transfer ended meanwhile): just fade the surface
       const to = pill
         ? rectOf(pill)
@@ -222,8 +250,6 @@ export const morphDialogToPill = (paper, backdrop) => {
 
       if (pill) {
         // the pill shows only its content, on top of the arriving surface
-        pill.style.animation = 'none';
-        pill.style.transition = 'none';
         pill.style.background = 'transparent';
         pill.style.boxShadow = 'none';
         pill.style.zIndex = String(SURFACE_Z + 1);
@@ -304,7 +330,7 @@ export const morphPillToDialog = (node, origin) => {
     return false;
   }
 
-  const to = rectOf(paper);
+  let to = rectOf(paper);
   const from = origin.rect;
   const paperColor = getComputedStyle(paper).backgroundColor;
   const t = timing();
@@ -318,15 +344,14 @@ export const morphPillToDialog = (node, origin) => {
 
   surface.style.zIndex = '0';
   node.insertBefore(surface, paper);
-  anims.push(
-    surface.animate(
-      [
-        { ...box(from), backgroundColor: origin.color },
-        { ...box(to), backgroundColor: paperColor },
-      ],
-      t
-    )
-  );
+
+  const surfaceFrames = () => [
+    { ...box(from), backgroundColor: origin.color },
+    { ...box(to), backgroundColor: paperColor },
+  ];
+  const surfaceAnim = surface.animate(surfaceFrames(), t);
+
+  anims.push(surfaceAnim);
 
   // the old pill's content leaves at once (its icon becomes the flying shape)
   const { copy } = origin;
@@ -351,12 +376,13 @@ export const morphPillToDialog = (node, origin) => {
   // the paper's content arrives clipped to the growing surface
   paper.style.background = 'transparent';
   paper.style.boxShadow = 'none';
-  anims.push(
-    paper.animate(
-      [{ clipPath: clipFor(from, to) }, { clipPath: clipFor(to, to) }],
-      t
-    )
-  );
+  const clipFrames = () => [
+    { clipPath: clipFor(from, to) },
+    { clipPath: clipFor(to, to) },
+  ];
+  const clipAnim = paper.animate(clipFrames(), t);
+
+  anims.push(clipAnim);
   Array.from(paper.children).forEach((child) =>
     anims.push(
       child.animate(
@@ -367,6 +393,8 @@ export const morphPillToDialog = (node, origin) => {
   );
 
   const core = paper.querySelector(PAPER_CORE);
+  let ghost = null;
+  let ghostStart = null;
 
   if (core) {
     anims.push(core.animate(HAND_OVER, lin));
@@ -379,7 +407,9 @@ export const morphPillToDialog = (node, origin) => {
         width: 44,
         height: 44,
       };
-      const ghost = flyCore(core, start, rectOf(core), {
+
+      ghostStart = start;
+      ghost = flyCore(core, start, rectOf(core), {
         ...t,
         duration: Math.max(1, t.duration - 16),
       });
@@ -403,7 +433,38 @@ export const morphPillToDialog = (node, origin) => {
     paper.style.boxShadow = '';
   };
 
-  anims[0].finished.then(done).catch(done);
+  // The dialog can still settle a few pixels after it is measured (its
+  // numbers and text finish their layout): the surface, the clip and the
+  // flying shape follow its real place until they land, instead of landing
+  // where it was and jumping at the end.
+  const follow = () => {
+    if (finished) {
+      return;
+    }
+
+    const now = rectOf(paper);
+    const moved =
+      Math.abs(now.top - to.top) +
+        Math.abs(now.left - to.left) +
+        Math.abs(now.width - to.width) +
+        Math.abs(now.height - to.height) >
+      0.5;
+
+    if (moved) {
+      to = now;
+      surfaceAnim.effect.setKeyframes(surfaceFrames());
+      clipAnim.effect.setKeyframes(clipFrames());
+    }
+
+    if (ghost && core && ghostStart) {
+      ghost.retarget(rectOf(core));
+    }
+
+    window.requestAnimationFrame(follow);
+  };
+
+  window.requestAnimationFrame(follow);
+  surfaceAnim.finished.then(done).catch(done);
   setTimeout(done, t.duration + 400);
 
   return true;

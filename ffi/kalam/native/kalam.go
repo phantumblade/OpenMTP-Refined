@@ -299,6 +299,7 @@ func UploadFiles(uploadFilesInputJson *C.char, onPreprocessPtr, onProgressPtr, o
 		return
 	}
 	defer unlockMtp()
+	resetTransferCancel()
 
 	i := UploadFilesInput{}
 
@@ -412,6 +413,7 @@ func DownloadFiles(downloadFilesInputJson *C.char, onPreprocessPtr, onProgressPt
 		return
 	}
 	defer unlockMtp()
+	resetTransferCancel()
 
 	i := DownloadFilesInput{}
 
@@ -510,6 +512,14 @@ func DownloadFiles(downloadFilesInputJson *C.char, onPreprocessPtr, onProgressPt
 
 	stopRelay()
 	send_to_js.SendTransferFilesDone(sendToJsOnDonePtr)
+}
+
+// Stops the running copy before its next file (it doesn't need the MTP
+// lock: the copy holds it).
+//
+//export CancelTransfer
+func CancelTransfer() {
+	requestTransferCancel()
 }
 
 //export Dispose

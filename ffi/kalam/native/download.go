@@ -230,6 +230,11 @@ func downloadFilesFast(dev *mtp.Device, storageId uint32, sources []string, dest
 	copyItem := func(item downloadItem) error {
 		fi := item.fi
 
+		// between two files: the only safe place to stop
+		if transferCancelled() {
+			return send_to_js.TransferCancelledError{}
+		}
+
 		if fi.IsDir {
 			return makeLocalFolder(item.destination, fi.ModTime)
 		}
@@ -302,6 +307,10 @@ func downloadFilesFast(dev *mtp.Device, storageId uint32, sources []string, dest
 		var items []downloadItem
 
 		err := forEachItem(func(item downloadItem) error {
+			if transferCancelled() {
+				return send_to_js.TransferCancelledError{}
+			}
+
 			items = append(items, item)
 
 			if item.fi.IsDir {

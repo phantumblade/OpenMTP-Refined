@@ -81,6 +81,25 @@ func processError(e error) (errorType ErrorType, errorMsg string) {
 		}
 		errorMsg = v.Error()
 
+	case TransferCancelledError:
+		errorType = ErrorTransferCancelled
+		errorMsg = v.Error()
+
+	case SendObjectFailedError:
+		errorType = ErrorSendObject
+		errorMsg = v.Error()
+
+	case LocalFileReadError:
+		switch {
+		case v.Permission:
+			errorType = ErrorFilePermission
+		case v.NotFound:
+			errorType = ErrorInvalidPath
+		default:
+			errorType = ErrorLocalFileRead
+		}
+		errorMsg = v.Error()
+
 	}
 
 	// this is a fallthrough case while processing errors

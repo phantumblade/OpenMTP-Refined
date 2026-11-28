@@ -16,6 +16,10 @@ const shapeFor = ({ phase, stalled }) => {
     return 'Burst';
   }
 
+  if (phase === 'cancelled') {
+    return 'Cookie4Sided';
+  }
+
   if (phase === 'conflict' || stalled) {
     return 'Cookie12Sided';
   }

@@ -381,6 +381,18 @@ class FileExplorerController {
    * @param {string} deviceType
    * @return {Promise<{data: string|null, error: string|null, stderr: string|null}>}
    */
+  /**
+   * description - Stop the running copy before its next file
+   *
+   * @param {string} deviceType
+   * @return {boolean}
+   */
+  cancelTransfer({ deviceType }) {
+    checkIf(deviceType, 'string');
+
+    return this.repository.cancelTransfer({ deviceType });
+  }
+
   async fetchDebugReport({ deviceType }) {
     checkIf(deviceType, 'string');
 

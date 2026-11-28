@@ -122,10 +122,18 @@ import {
   waitForTransferConfirmation,
 } from '../../../helpers/transferConfirmation';
 import {
+  cancelDevTransfer,
   isDevTransferSession,
   retryDevTransfer,
   stopDevTransfer,
 } from '../../../helpers/devTransferSim';
+import {
+  forgetTransferCancel,
+  isTransferCancelRequested,
+  isTransferCancelledError,
+  requestTransferCancel,
+  resendTransferCancel,
+} from '../../../helpers/transferCancel';
 import {
   clearIncomingTransfer,
   setIncomingTransfer,
@@ -2083,7 +2091,10 @@ class FileExplorer extends Component {
     };
 
     this.pendingTransferSession = transferSession;
-    actionCreateSetFileTransferProgress(transferSession);
+    actionCreateSetFileTransferProgress({
+      ...transferSession,
+      cancelling: false,
+    });
     this._announceIncomingItems({
       sessionId,
       queue,
@@ -2301,6 +2312,29 @@ class FileExplorer extends Component {
     const { actionCreateSetFileTransferProgress } = this.props;
 
     actionCreateSetFileTransferProgress({ minimized: true });
+  };
+
+  // "Cancel" during a copy: before it starts there is nothing to stop; once
+  // it runs it stops before its next file (see helpers/transferCancel)
+  _handleTransferCancel = () => {
+    const { fileTransferProgess, actionCreateSetFileTransferProgress } =
+      this.props;
+    const { sessionId, phase } = fileTransferProgess || {};
+
+    if (isDevTransferSession(sessionId)) {
+      cancelDevTransfer();
+
+      return;
+    }
+
+    if (phase === FILE_TRANSFER_PHASE.checking) {
+      this._handleTransferDialogClose();
+
+      return;
+    }
+
+    actionCreateSetFileTransferProgress({ cancelling: true });
+    requestTransferCancel(sessionId);
   };
 
   _handleTransferRetry = () => {
@@ -2700,6 +2734,7 @@ class FileExplorer extends Component {
           appLanguage={appLanguage}
           onClose={this._handleTransferDialogClose}
           onRetry={this._handleTransferRetry}
+          onCancel={this._handleTransferCancel}
           onMinimize={this._handleTransferDialogMinimize}
         />
         <M3Menu
@@ -3160,6 +3195,9 @@ const mapDispatchToProps = (dispatch, _) =>
             const publishProgress = (updates, force = false) => {
               const now = Date.now();
 
+              // "Cancel" was pressed: the native side must know until it stops
+              resendTransferCancel(sessionId);
+
               latestProgress = {
                 ...latestProgress,
                 ...updates,
@@ -3181,6 +3219,42 @@ const mapDispatchToProps = (dispatch, _) =>
 
               settled = true;
               activeTransferSessions.delete(sessionId);
+
+              // stopped by the user between two files: not an error; what was
+              // copied stays, and the clipboard too (to start again)
+              if (
+                isTransferCancelledError({ error, stderr }) ||
+                isTransferCancelRequested(sessionId)
+              ) {
+                forgetTransferCancel(sessionId);
+                getCurrentWindow().setProgressBar(-1);
+                dispatch(setFileTransferProgress({ cancelling: false }));
+                publishProgress(
+                  {
+                    phase: FILE_TRANSFER_PHASE.cancelled,
+                    toggle: true,
+                    cancelling: false,
+                    errorMessage: null,
+                    completedAt: Date.now(),
+                  },
+                  true
+                );
+                dispatch(
+                  listDirectory({ ...listDirectoryArgs }, deviceType, getState)
+                );
+                logTransferEvent({
+                  sessionId,
+                  event: 'transfer_cancelled',
+                  details: {
+                    direction: sessionTransferDirection,
+                    itemCount: transferItemsTotal,
+                    processedItems: latestProgress.filesSent || 0,
+                  },
+                });
+
+                return;
+              }
+
               let processedError = null;
 
               try {
@@ -3245,6 +3319,7 @@ const mapDispatchToProps = (dispatch, _) =>
               }
 
               settled = true;
+              forgetTransferCancel(sessionId);
               activeTransferSessions.delete(sessionId);
               getCurrentWindow().setProgressBar(-1);
               dispatch(

@@ -11,7 +11,11 @@ import { log } from '../utils/log';
 // A copy that takes a while is usually left alone: tell the user when it
 // ends, unless they are looking at the app with the dialog open.
 const notifyTransferEnded = (progress) => {
-  if (document.hasFocus() && !progress.minimized) {
+  // the user stopped it: nothing to tell
+  if (
+    progress.phase === FILE_TRANSFER_PHASE.cancelled ||
+    (document.hasFocus() && !progress.minimized)
+  ) {
     return;
   }
 

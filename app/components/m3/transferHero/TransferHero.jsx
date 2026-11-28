@@ -2,6 +2,7 @@ import React, { PureComponent } from 'react';
 import classNames from 'classnames';
 import { withStyles } from '@material-ui/core/styles';
 import MaterialSymbol from '../MaterialSymbol';
+import M3Shape from '../M3Shape';
 import {
   BIT_FILLS,
   BIT_SHAPES,
@@ -30,6 +31,12 @@ import { styles, HERO_SIZE, RING_RADIUS } from './styles';
 const CENTER = HERO_SIZE / 2;
 // a little shape comes off the ring every this much progress
 const BIT_EVERY = 0.018;
+// the little shapes that circle the finished one: [shape, colour, size, angle]
+const ORBIT = [
+  ['Clover4Leaf', 'tertiary', 22, 28],
+  ['Gem', 'secondary', 15, 150],
+  ['Sunny', 'primary', 18, 255],
+];
 
 class TransferHero extends PureComponent {
   constructor(props) {
@@ -207,6 +214,29 @@ class TransferHero extends PureComponent {
       case 'failed':
         this.fail(instant || prev !== 'transferring');
         break;
+      case 'cancelled': {
+        // stopped on purpose: calm, the ring stays where the copy got to
+        const { fraction = 0 } = this.props;
+
+        shape.spin = 0;
+        shape.setLoading(false);
+        shape.setShape('Cookie4Sided', { turn: 45 });
+        shape.setFill(color('secondary-container'));
+        this.showGlyph(true, 'close', color('on-secondary-container'));
+        ring.indeterminate = false;
+        ring.flatten(true);
+        ring.set(fraction, { instant });
+        ring.setColor(color('outline'));
+        ring.setTrack(color('surface-container-highest'));
+        this.showRing(true);
+
+        if (!instant) {
+          this.bump(1.08);
+        }
+
+        break;
+      }
+
       default:
         break;
     }
@@ -250,7 +280,7 @@ class TransferHero extends PureComponent {
       shape.setShape('SoftBurst', { turn: 45, cfg: SPRING.defaultSpatial });
       shape.setFill(color('primary'));
       this.showGlyph(true, 'check', color('on-primary'));
-      this.bump(1.14);
+      this.pop();
       this.celebrate();
     };
 
@@ -409,32 +439,103 @@ class TransferHero extends PureComponent {
     );
   }
 
-  // all done: a ring of little shapes around the big one
+  // the check lands: squash and stretch, then a long settle
+  pop() {
+    if (prefersReducedMotion()) {
+      return;
+    }
+
+    this.coreRef.current.animate(
+      [
+        { transform: 'scale(0.86)' },
+        { transform: 'scale(1.22, 1.16)', offset: 0.3 },
+        { transform: 'scale(0.96, 1.02)', offset: 0.58 },
+        { transform: 'scale(1)' },
+      ],
+      { duration: 720, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' }
+    );
+  }
+
+  // all done: rings of light from the shape and a fountain of little
+  // Material shapes that fly out, turn and fall softly
   celebrate() {
-    const { phase } = this.props;
+    const { classes, phase } = this.props;
 
     if (prefersReducedMotion() || phase !== 'completed') {
       return;
     }
 
-    for (let k = 0; k < 10; k += 1) {
-      const angle = (k / 10) * Math.PI * 2 + 0.3;
-      const reach = k % 2 ? 34 : 46;
+    [0, 160].forEach((delay, k) => {
+      const wave = document.createElement('span');
 
-      this.bit(
+      wave.className = classNames(classes.wave, classes.waveSuccess);
+      this.wavesRef.current.appendChild(wave);
+      wave
+        .animate(
+          [
+            { transform: 'scale(0.5)', opacity: k ? 0.5 : 0.85 },
+            { transform: 'scale(1.5)', opacity: 0 },
+          ],
+          {
+            duration: 900,
+            delay,
+            easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)',
+            fill: 'both',
+          }
+        )
+        .finished.then(() => wave.remove())
+        .catch(() => wave.remove());
+    });
+
+    const center = this.ringPoint(0, 0);
+    const count = 22;
+
+    for (let k = 0; k < count; k += 1) {
+      // a fan that opens upwards, a few going down the sides
+      const angle = -Math.PI / 2 + ((k / (count - 1)) * 2 - 1) * Math.PI * 0.92;
+      const speed = 70 + ((k * 37) % 5) * 14;
+      const size = 9 + ((k * 7) % 4) * 3;
+      const node = document.createElement('span');
+      const frames = [];
+      const turn = (k % 2 ? -1 : 1) * (160 + ((k * 53) % 4) * 60);
+
+      node.className = classes.bit;
+      node.innerHTML = bitSvg(
         BIT_SHAPES[(k * 5) % BIT_SHAPES.length],
         BIT_FILLS[k % BIT_FILLS.length],
-        this.ringPoint(angle, 52),
-        {
-          dx: Math.sin(angle) * reach,
-          dy: -Math.cos(angle) * reach,
-          size: k % 2 ? 10 : 14,
-          spin: (k % 2 ? -1 : 1) * 140,
-          delay: 40 + k * 22,
-          duration: 1400,
-          turn: k * 20,
-        }
+        size,
+        (k * 29) % 90
       );
+      node.style.left = `${center.x - size / 2}px`;
+      node.style.top = `${center.y - size / 2}px`;
+      this.sparksRef.current.appendChild(node);
+
+      for (let i = 0; i <= 14; i += 1) {
+        const t = i / 14;
+        const out = 1 - (1 - t) ** 3;
+        const x = Math.cos(angle) * speed * out;
+        const y = Math.sin(angle) * speed * out + 70 * t * t;
+
+        frames.push({
+          transform: `translate(${x.toFixed(1)}px, ${y.toFixed(
+            1
+          )}px) rotate(${Math.round(turn * t)}deg) scale(${(t < 0.12
+            ? t / 0.12
+            : 1 - (t - 0.12) * 0.35
+          ).toFixed(2)})`,
+          opacity: t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3,
+        });
+      }
+
+      node
+        .animate(frames, {
+          duration: 1500 + ((k * 13) % 5) * 120,
+          delay: 60 + (k % 6) * 25,
+          easing: 'linear',
+          fill: 'both',
+        })
+        .finished.then(() => node.remove())
+        .catch(() => node.remove());
     }
   }
 
@@ -553,13 +654,19 @@ class TransferHero extends PureComponent {
           this.emitBit();
         }
       }
+    } else if (phase === 'completed' && !prefersReducedMotion()) {
+      // done, and alive: it turns slowly and breathes
+      this.breath += dt;
+      shape.spin = 9;
+      // a little bigger than while copying: the moment it ends
+      shape.scale = 1.12 + 0.03 * Math.sin(this.breath / 520);
     } else if (shape.scale !== 1) {
       shape.scale = 1;
     }
   };
 
   render() {
-    const { classes, className, badge } = this.props;
+    const { classes, className, badge, phase } = this.props;
 
     // the label keeps its last words while it fades out
     if (badge) {
@@ -575,6 +682,38 @@ class TransferHero extends PureComponent {
           [classes.badged]: Boolean(badge),
         })}
       >
+        <div
+          className={classNames(classes.glow, {
+            [classes.glowOn]: phase === 'completed',
+          })}
+        />
+        <div
+          className={classNames(classes.orbit, {
+            [classes.orbitOn]: phase === 'completed',
+          })}
+          aria-hidden="true"
+        >
+          <div className={classes.orbitSpin}>
+            {ORBIT.map(([shapeName, fill, size, angle]) => (
+              <span
+                key={shapeName}
+                className={classes.orbiter}
+                style={{
+                  transform: `rotate(${angle}deg) translateY(-${
+                    RING_RADIUS + 8
+                  }px) rotate(${-angle}deg)`,
+                }}
+              >
+                <M3Shape
+                  shape={shapeName}
+                  size={size}
+                  color={color(fill)}
+                  className={classes.orbiterShape}
+                />
+              </span>
+            ))}
+          </div>
+        </div>
         <div ref={this.wavesRef} className={classes.waves} />
         <div
           ref={this.coreRef}
@@ -587,6 +726,7 @@ class TransferHero extends PureComponent {
           className={classNames(classes.badge, {
             [classes.badgeOn]: Boolean(badge),
             [classes.badgeError]: shown?.tone === 'error',
+            [classes.badgeNeutral]: shown?.tone === 'neutral',
           })}
           aria-hidden="true"
         >

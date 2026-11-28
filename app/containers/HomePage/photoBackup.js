@@ -22,6 +22,12 @@ import {
   planPhotoBackup,
   planTotals,
 } from '../../helpers/photoBackupPlan';
+import {
+  forgetTransferCancel,
+  isTransferCancelRequested,
+  isTransferCancelledError,
+  resendTransferCancel,
+} from '../../helpers/transferCancel';
 import { getRemoteWindow } from '../../helpers/remoteWindowHelpers';
 import { translate } from '../../i18n';
 import { log } from '../../utils/log';
@@ -98,6 +104,7 @@ export function runPhotoBackup({ destinationRoot }) {
       startedAt,
     };
     let lastDispatchAt = 0;
+    const { sessionId } = latest;
 
     const publish = (updates, force = true) => {
       const now = Date.now();
@@ -221,6 +228,8 @@ export function runPhotoBackup({ destinationRoot }) {
                 publish({ currentFile: fullPath }, false);
               },
               onProgress: (progress) => {
+                resendTransferCancel(sessionId);
+
                 const sentBytes = doneBytes + (progress.totalFileSizeSent || 0);
                 const sentFiles = doneFiles + (progress.filesSent || 0);
                 const share =
@@ -266,6 +275,24 @@ export function runPhotoBackup({ destinationRoot }) {
 
         // eslint-disable-next-line no-await-in-loop
         const result = await copyStep(step, doneFiles, doneBytes);
+
+        // stopped by the user: what was copied stays
+        if (
+          isTransferCancelRequested(sessionId) ||
+          isTransferCancelledError({ error: result.error })
+        ) {
+          forgetTransferCancel(sessionId);
+          dispatch({
+            type: actionTypes.SET_FILE_TRANSFER_PROGRESS,
+            payload: { cancelling: false },
+          });
+          end(FILE_TRANSFER_PHASE.cancelled, {
+            filesSent: doneFiles,
+            totalFileSizeSent: doneBytes,
+          });
+
+          return;
+        }
 
         if (result.error) {
           end(FILE_TRANSFER_PHASE.failed, {

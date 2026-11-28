@@ -433,6 +433,15 @@ export class FileExplorerKalamDataSource {
   }
 
   /**
+   * description - Stop the running copy before its next file
+   *
+   * @return {boolean}
+   */
+  cancelTransfer() {
+    return Boolean(this.kalamFfi.cancelTransfer?.());
+  }
+
+  /**
    * description: fetch the required data for generating bug/error reports
    *
    * @return {Promise<{data: string|null, error: string|null, stderr: string|null}>}

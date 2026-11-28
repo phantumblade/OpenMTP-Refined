@@ -38,7 +38,12 @@ export const historyEntryFromProgress = (progress, now = Date.now()) => {
     id: progress.sessionId || `transfer-${endedAt}`,
     endedAt,
     status:
-      progress.phase === FILE_TRANSFER_PHASE.completed ? 'completed' : 'failed',
+      {
+        [FILE_TRANSFER_PHASE.completed]: 'completed',
+        [FILE_TRANSFER_PHASE.cancelled]: 'cancelled',
+      }[progress.phase] || 'failed',
+    // a cancelled copy: how many files it copied before stopping
+    filesSent: progress.filesSent || 0,
     sourceDeviceType: progress.sourceDeviceType || null,
     destinationDeviceType: progress.destinationDeviceType || null,
     destinationFolder: progress.destinationFolder || null,

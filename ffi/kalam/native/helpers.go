@@ -176,7 +176,8 @@ func _uploadFiles(storageId uint32, sources []string, destination string, prepro
 		return err
 	}
 
-	_, _, _, err = mtpx.UploadFiles(container.dev, storageId, sources, destination, preprocessFiles, preprocessCb, progressCb)
+	// kalam's own copy: it can be cancelled between two files (see upload.go)
+	err = uploadFilesCancellable(container.dev, storageId, sources, destination, preprocessFiles, preprocessCb, progressCb)
 	if err != nil {
 		invalidateMtpSessionOnFatalError(err)
 

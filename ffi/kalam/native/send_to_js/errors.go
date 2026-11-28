@@ -26,3 +26,29 @@ type LocalFileWriteError struct {
 }
 
 func (e LocalFileWriteError) Error() string { return e.Err.Error() }
+
+// The user cancelled the copy. It stops between two files, never in the
+// middle of one: an MTP transfer cut halfway leaves the USB session in a
+// state the phone doesn't recover from.
+type TransferCancelledError struct{}
+
+func (TransferCancelledError) Error() string { return "transfer cancelled" }
+
+// Errors of kalam's own Mac -> phone copy (upload.go), with the same meaning
+// and error types as go-mtpx's.
+
+// a file couldn't be created on the phone (like mtpx.SendObjectError)
+type SendObjectFailedError struct {
+	Err error
+}
+
+func (e SendObjectFailedError) Error() string { return e.Err.Error() }
+
+// a file or folder of the Mac couldn't be read
+type LocalFileReadError struct {
+	Err        error
+	Permission bool
+	NotFound   bool
+}
+
+func (e LocalFileReadError) Error() string { return e.Err.Error() }

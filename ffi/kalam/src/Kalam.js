@@ -34,6 +34,7 @@ export class Kalam {
       UploadFiles:
         'void UploadFiles(char* uploadFilesInputJson, on_cb_result_t* onPreprocessPtr, on_cb_result_t* onProgressPtr, on_cb_result_t* onDonePtr)',
       Dispose: 'void Dispose(on_cb_result_t* onDonePtr)',
+      CancelTransfer: 'void CancelTransfer()',
     });
 
     this.fnCache = {};
@@ -595,6 +596,23 @@ export class Kalam {
         return failTransfer(this._getNapiError(err));
       }
     });
+  }
+
+  /**
+   * description - Stop the running copy before its next file (it never
+   * stops in the middle of one). The copy then ends with the error type
+   * ErrorTransferCancelled.
+   */
+  cancelTransfer() {
+    try {
+      this._fn('CancelTransfer')();
+
+      return true;
+    } catch (err) {
+      log.error(err, 'Kalam.cancelTransfer');
+
+      return false;
+    }
   }
 
   async dispose() {

@@ -43,6 +43,81 @@ export const styles = (theme) => {
       // a soft tinted band inside the ring (hex colour + alpha)
       background: `radial-gradient(circle, transparent 55%, ${m3.error}2e 72%, transparent 73%)`,
     },
+    // in primary, for the finished copy
+    waveSuccess: {
+      borderColor: m3.primary,
+      background: `radial-gradient(circle, transparent 55%, ${m3.primary}2e 72%, transparent 73%)`,
+    },
+    // a soft light behind the finished shape
+    glow: {
+      position: 'absolute',
+      left: '50%',
+      top: HERO_SIZE / 2,
+      width: HERO_SIZE * 1.5,
+      height: HERO_SIZE * 1.5,
+      marginLeft: -HERO_SIZE * 0.75,
+      marginTop: -HERO_SIZE * 0.75,
+      borderRadius: '50%',
+      pointerEvents: 'none',
+      background: `radial-gradient(circle, ${m3.primary}47 0%, ${m3.primary}1f 38%, transparent 68%)`,
+      opacity: 0,
+      transform: 'scale(0.4)',
+      transition: `opacity 600ms ease, transform 900ms ${'cubic-bezier(0.38, 1.21, 0.22, 1)'}`,
+    },
+    glowOn: {
+      opacity: 1,
+      transform: 'scale(1)',
+      animation: '$glowBreath 4.2s ease-in-out 1s infinite',
+      [reduced]: { animation: 'none' },
+    },
+    '@keyframes glowBreath': {
+      '0%, 100%': { opacity: 1, transform: 'scale(1)' },
+      '50%': { opacity: 0.7, transform: 'scale(0.94)' },
+    },
+    // three little shapes circling the finished one
+    orbit: {
+      position: 'absolute',
+      left: '50%',
+      top: HERO_SIZE / 2,
+      width: 0,
+      height: 0,
+      pointerEvents: 'none',
+      opacity: 0,
+      transform: 'scale(0.3) rotate(-60deg)',
+      transition: `opacity 400ms ease 350ms, transform 900ms cubic-bezier(0.38, 1.21, 0.22, 1) 350ms`,
+    },
+    orbitOn: {
+      opacity: 1,
+      transform: 'scale(1) rotate(0deg)',
+      '& $orbitSpin': {
+        animation: '$orbit 18s linear infinite',
+        [reduced]: { animation: 'none' },
+      },
+    },
+    orbitSpin: {
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      width: 0,
+      height: 0,
+    },
+    orbiter: {
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      width: 0,
+      height: 0,
+      display: 'grid',
+      placeItems: 'center',
+    },
+    orbiterShape: {
+      position: 'absolute',
+      transform: 'translate(-50%, -50%)',
+    },
+    '@keyframes orbit': {
+      from: { transform: 'rotate(0deg)' },
+      to: { transform: 'rotate(360deg)' },
+    },
     sparks: {
       position: 'absolute',
       inset: 0,
@@ -121,6 +196,10 @@ export const styles = (theme) => {
         [reduced]: { animation: 'none' },
       },
       '& $bars i:nth-child(2)': { animationDelay: '0.2s' },
+    },
+    badgeNeutral: {
+      backgroundColor: m3.secondary,
+      color: m3.onSecondary,
     },
     badgeError: {
       backgroundColor: m3.error,

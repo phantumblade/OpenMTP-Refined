@@ -11,6 +11,15 @@ export const WHATS_NEW_ITEMS = [
   // 4.1.9
   {
     since: '4.1.9',
+    weight: 55,
+    icon: 'cancel',
+    title: 'Stop a copy',
+    chip: 'Stop a copy',
+    description:
+      'A running copy now has Cancel: it finishes the file it is on and stops there, so nothing is left half copied. What was copied stays, and Start again picks it up.',
+  },
+  {
+    since: '4.1.9',
     weight: 70,
     icon: 'cookie',
     title: 'A copy window that comes alive',
