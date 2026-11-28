@@ -21,6 +21,7 @@ import { handOffDragStack } from '../../../helpers/dragStack';
 import { takeMorphOrigin } from '../../../helpers/sharedMorph';
 import { answerTransferConfirmation } from '../../../helpers/transferConfirmation';
 import { prefersReducedMotion } from '../../m3/transferHero/engine';
+import { formatTimeLeft, transferEta } from '../../../helpers/transferEta';
 
 // 54 s, 3 min 05 s, 1 h 12 min
 export const formatDuration = (ms) => {
@@ -284,14 +285,7 @@ class FileTransferDialog extends PureComponent {
           meta: this.t('Listing the files and folders to copy'),
         };
       case 'transferring': {
-        const elapsed = transfer.startedAt
-          ? (Date.now() - transfer.startedAt) / 1000
-          : 0;
-        const sent = transfer.totalFileSizeSent || 0;
-        const left =
-          elapsed > 3 && sent > 0 && transfer.totalFileSize > sent
-            ? ((transfer.totalFileSize - sent) / sent) * elapsed
-            : null;
+        const eta = transferEta.read(transfer);
         const parts = [
           this.t('{sent} of {total} files', {
             sent: filesSent,
@@ -302,19 +296,25 @@ class FileTransferDialog extends PureComponent {
         if (this.isStalled()) {
           parts.push(this.t('paused'));
         } else {
-          if (transfer.speed) {
+          // the measured speed once there is one: the phone's own figure
+          // swings from one chunk to the next
+          const speed = eta ? eta.bytesPerSecond / 1e6 : Number(transfer.speed);
+
+          if (speed > 0) {
             parts.push(
               `${new Intl.NumberFormat(appLanguage, {
                 maximumFractionDigits: 1,
-              }).format(Number(transfer.speed) || 0)} MB/s`
+              }).format(speed)} MB/s`
             );
           }
 
-          if (left !== null) {
-            parts.push(
-              this.t('{time} left', { time: formatDuration(left * 1000) })
-            );
-          }
+          parts.push(
+            eta
+              ? this.t('{time} left', {
+                  time: formatTimeLeft(eta.seconds, this.t),
+                })
+              : this.t('working out the time left')
+          );
         }
 
         return { value: String(percent), unit: '%', meta: parts.join(' · ') };

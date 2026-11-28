@@ -20,6 +20,15 @@ export const WHATS_NEW_ITEMS = [
   },
   {
     since: '4.1.9',
+    weight: 50,
+    icon: 'timer',
+    title: 'A time left you can trust',
+    chip: 'A time left you can trust',
+    description:
+      'The time left counts from the first byte, leaves out the moments the phone waits and follows a change of speed without jumping about. It is said in steps that suit it: a few seconds, 35 s, 2 min 30 s, 14 min.',
+  },
+  {
+    since: '4.1.9',
     weight: 70,
     icon: 'cookie',
     title: 'A copy window that comes alive',

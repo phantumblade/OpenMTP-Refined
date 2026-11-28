@@ -111,6 +111,9 @@ const italian = {
   'A calmer green': 'Un verde più equilibrato',
   'A copy window that comes alive': 'Una finestra di copia che prende vita',
   'Stop a copy': 'Ferma una copia',
+  'A time left you can trust': 'Un tempo rimasto affidabile',
+  'The time left counts from the first byte, leaves out the moments the phone waits and follows a change of speed without jumping about. It is said in steps that suit it: a few seconds, 35 s, 2 min 30 s, 14 min.':
+    'Il tempo rimasto si conta dal primo byte, non tiene conto delle attese del telefono e segue un cambio di velocità senza saltare. È detto a passi adatti: pochi secondi, 35 s, 2 min 30 s, 14 min.',
   'A running copy now has Cancel: it finishes the file it is on and stops there, so nothing is left half copied. What was copied stays, and Start again picks it up.':
     'Una copia in corso ora ha Annulla: finisce il file che sta copiando e si ferma lì, così niente resta copiato a metà. Quello già copiato resta, e Ricomincia la riprende.',
   'One big Material shape tells how the copy is going: it spins with the speed, leaves little shapes behind as it advances, waits with a pause when the phone stops or a file is already there, and bursts into a check when done. It shrinks into the pill and grows back without stretching.':
@@ -856,6 +859,8 @@ const italian = {
   '{sent} of {total} files': '{sent} di {total} file',
   paused: 'in pausa',
   '{time} left': '{time} rimasti',
+  'a few seconds': 'pochi secondi',
+  'working out the time left': 'calcolo del tempo rimasto',
   '{sent} of {total} files copied': '{sent} di {total} file copiati',
   'stopped at {size}': 'fermata a {size}',
   'Copy paused': 'Copia in pausa',
