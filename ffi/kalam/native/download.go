@@ -25,9 +25,8 @@ import (
 // give up with a read error) and a 5.7 GB copy taking 30 minutes instead of
 // about 6.
 //
-// Here every folder on the way is read once per copy (one GetObjectInfo per
-// entry, which also gives size, date and type) and kept for the rest of the
-// copy, so finding the 200th file costs nothing more than the first. The
+// Index each folder incrementally. A single selection stops at its match;
+// further selections resume there without re-reading any object. The
 // phone isn't changed while copying from it, so the kept listings stay
 // right. Objects still come from go-mtpx's GetObjectFromObjectId, so its
 // error types (and the messages the app shows for them) are unchanged.
@@ -42,7 +41,8 @@ const localDirectoryMode = 0755
 
 // one folder of the phone, read once
 type phoneFolder struct {
-	entries []*mtpx.FileInfo
+	remaining []uint32
+	entries   []*mtpx.FileInfo
 	// lower-case name -> first entry with that name (MTP names are matched
 	// case-insensitively, like go-mtpx does)
 	byName map[string]*mtpx.FileInfo
@@ -52,6 +52,7 @@ type phoneFolderCache struct {
 	dev       *mtp.Device
 	storageId uint32
 	folders   map[uint32]*phoneFolder
+	readInfo  func(*mtp.Device, uint32, string) (*mtpx.FileInfo, error)
 }
 
 func newPhoneFolderCache(dev *mtp.Device, storageId uint32) *phoneFolderCache {
@@ -59,11 +60,15 @@ func newPhoneFolderCache(dev *mtp.Device, storageId uint32) *phoneFolderCache {
 		dev:       dev,
 		storageId: storageId,
 		folders:   map[uint32]*phoneFolder{},
+		readInfo:  mtpx.GetObjectFromObjectId,
 	}
 }
 
-// the entries of a folder, read from the phone the first time only
-func (c *phoneFolderCache) folder(objectId uint32, folderPath string) (*phoneFolder, error) {
+// Fetch the list of handles once; delay the expensive per-object reads.
+func (c *phoneFolderCache) folder(objectId uint32) (*phoneFolder, error) {
+	if transferCancelled() {
+		return nil, send_to_js.TransferCancelledError{}
+	}
 	if f, ok := c.folders[objectId]; ok {
 		return f, nil
 	}
@@ -73,28 +78,38 @@ func (c *phoneFolderCache) folder(objectId uint32, folderPath string) (*phoneFol
 		return nil, send_to_js.FileObjectReadError{Err: err}
 	}
 
-	f := &phoneFolder{
-		entries: make([]*mtpx.FileInfo, 0, len(handles.Values)),
-		byName:  make(map[string]*mtpx.FileInfo, len(handles.Values)),
-	}
+	f := &phoneFolder{remaining: handles.Values, byName: make(map[string]*mtpx.FileInfo)}
+	c.folders[objectId] = f
+	return f, nil
+}
 
-	for _, handle := range handles.Values {
-		fi, err := mtpx.GetObjectFromObjectId(c.dev, handle, folderPath)
+// An empty target requests the rest of the folder for a recursive copy.
+func (c *phoneFolderCache) scan(f *phoneFolder, folderPath, target string) (*mtpx.FileInfo, error) {
+	target = strings.ToLower(target)
+	if target != "" && f.byName[target] != nil {
+		return f.byName[target], nil
+	}
+	for len(f.remaining) > 0 {
+		if transferCancelled() {
+			return nil, send_to_js.TransferCancelledError{}
+		}
+		fi, err := c.readInfo(c.dev, f.remaining[0], folderPath)
 		if err != nil {
 			return nil, err
 		}
-
+		f.remaining = f.remaining[1:]
 		f.entries = append(f.entries, fi)
 
 		key := strings.ToLower(fi.Name)
 		if _, exists := f.byName[key]; !exists {
 			f.byName[key] = fi
 		}
+		if target != "" && key == target {
+			return fi, nil
+		}
 	}
-
-	c.folders[objectId] = f
-
-	return f, nil
+	f.remaining = nil
+	return nil, nil
 }
 
 // the object at [fullPath], walking down from the root through kept folders
@@ -112,13 +127,16 @@ func (c *phoneFolderCache) resolve(fullPath string) (*mtpx.FileInfo, error) {
 	var fi *mtpx.FileInfo
 
 	for i, name := range parts {
-		f, err := c.folder(parentId, parentPath)
+		f, err := c.folder(parentId)
 		if err != nil {
 			return nil, err
 		}
 
-		entry, ok := f.byName[strings.ToLower(name)]
-		if !ok || (!entry.IsDir && i < len(parts)-1) {
+		entry, err := c.scan(f, parentPath, name)
+		if err != nil {
+			return nil, err
+		}
+		if entry == nil || (!entry.IsDir && i < len(parts)-1) {
 			// not there: let go-mtpx look it up, so the error is the one the
 			// app already knows (path not found)
 			return mtpx.GetObjectFromPath(c.dev, c.storageId, cleanPath)
@@ -156,11 +174,14 @@ func (c *phoneFolderCache) walk(source *mtpx.FileInfo, visit func(fi *mtpx.FileI
 		return nil
 	}
 
-	f, err := c.folder(source.ObjectId, source.FullPath)
+	f, err := c.folder(source.ObjectId)
 	if err != nil {
 		return err
 	}
 
+	if _, err := c.scan(f, source.FullPath, ""); err != nil {
+		return err
+	}
 	for _, entry := range f.entries {
 		child := *entry
 		child.FullPath = path.Join(source.FullPath, entry.Name)
