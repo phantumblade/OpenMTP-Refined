@@ -7,12 +7,28 @@ Version 4.0.0 is the first release of the fork with its own version number.
 
 ## Unreleased
 
+## 4.1.9 — 2026-12-13
+
 ### Added
 
 - Allo, a friendly variable typeface by Josh Puckett (SIL Open Font
   License), as a third choice in Settings → Font, set at its own "Friendly"
   roundness. Bundled with the app, so it works offline and looks the same
   on every Mac.
+
+### Changed
+
+- Read phone folder details incrementally when locating selected files.
+- Check photo backup destinations asynchronously and report access errors.
+
+### Fixed
+
+- Keep the previous Mac file until its replacement has been fully written
+  and its size checked. Report incomplete USB writes and read failures.
+- Check the local source before replacing a phone file, distinguish missing
+  objects from full storage, and release the MTP lock before refreshing.
+- Ignore late search and transfer events and preserve final progress
+  counters for short transfers.
 
 ## 4.1.8 — 2026-11-15
 
