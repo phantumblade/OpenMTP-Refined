@@ -111,6 +111,7 @@ export default function AngryFaceAnimation({
     const start = performance.now();
     let frameId = null;
     let restTimer = null;
+    let active = false;
 
     const draw = (now) => {
       const [
@@ -183,7 +184,7 @@ export default function AngryFaceAnimation({
         )
       );
 
-      if (reduceMotion) {
+      if (reduceMotion || !active) {
         return;
       }
 
@@ -200,9 +201,28 @@ export default function AngryFaceAnimation({
       }
     };
 
-    frameId = window.requestAnimationFrame(draw);
+    // Keep an idle frame while the app is in the background. A visible
+    // but unfocused Electron window can still receive animation frames.
+    const syncActivity = () => {
+      window.cancelAnimationFrame(frameId);
+      window.clearTimeout(restTimer);
+      active = !document.hidden && document.hasFocus();
+      if (!active) {
+        draw(start);
+      } else {
+        frameId = window.requestAnimationFrame(draw);
+      }
+    };
+
+    syncActivity();
+    window.addEventListener('focus', syncActivity);
+    window.addEventListener('blur', syncActivity);
+    document.addEventListener('visibilitychange', syncActivity);
 
     return () => {
+      window.removeEventListener('focus', syncActivity);
+      window.removeEventListener('blur', syncActivity);
+      document.removeEventListener('visibilitychange', syncActivity);
       window.cancelAnimationFrame(frameId);
       window.clearTimeout(restTimer);
     };

@@ -148,7 +148,7 @@ class FileExplorerTableBodyEmptyRender extends PureComponent {
   };
 
   _handleCheckUsbStatus = async () => {
-    if (this._isCheckingUsb) {
+    if (this._isCheckingUsb || !this._isShowingPhoneHelp()) {
       return;
     }
 
@@ -182,16 +182,21 @@ class FileExplorerTableBodyEmptyRender extends PureComponent {
       };
       const signature = JSON.stringify([
         next.phonesOnUsb,
-        next.blockers.map(({ pid }) => pid),
+        next.blockers.map(({ pid, displayName }) => [pid, displayName]),
       ]);
       const { phonesOnUsb: shownPhones } = this.state;
+      const { mtpDevice: currentDevice } = this.props;
       const isFirstCheck = shownPhones === null;
 
       // only change what is shown when two consecutive checks agree
       if (
         !this._unmounted &&
+        this._isShowingPhoneHelp() &&
+        !currentDevice?.isLoading &&
+        signature !== this._shownUsbSignature &&
         (isFirstCheck || signature === this._lastUsbSignature)
       ) {
+        this._shownUsbSignature = signature;
         this.setState(next);
       }
 
