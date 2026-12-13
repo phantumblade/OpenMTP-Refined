@@ -5,11 +5,8 @@ import (
 	"github.com/ganeshrvel/go-mtpx"
 	jsoniter "github.com/json-iterator/go"
 	"kalam/send_to_js"
-	"log"
 	"os"
 	"strings"
-	"sync"
-	"time"
 )
 
 /*	#include "stdint.h"
@@ -298,7 +295,8 @@ func UploadFiles(uploadFilesInputJson *C.char, onPreprocessPtr, onProgressPtr, o
 
 		return
 	}
-	defer unlockMtp()
+	release := transferRelease()
+	defer release()
 	resetTransferCancel()
 
 	i := UploadFilesInput{}
@@ -311,93 +309,33 @@ func UploadFiles(uploadFilesInputJson *C.char, onPreprocessPtr, onProgressPtr, o
 		return
 	}
 
-	var pInterface interface{}
-	var progressMutex sync.Mutex
-	done := make(chan struct{})
-	var relayWaitGroup sync.WaitGroup
-	var stopRelayOnce sync.Once
-
-	relayWaitGroup.Add(1)
-	go func() {
-		defer relayWaitGroup.Done()
-
-		ticker := time.NewTicker(time.Millisecond * 250)
-		defer ticker.Stop()
-
-		for {
-			select {
-			case <-done:
-				return
-			case <-ticker.C:
-				progressMutex.Lock()
-				progressEvent := pInterface
-				pInterface = nil
-				progressMutex.Unlock()
-
-				if progressEvent != nil {
-					switch v := progressEvent.(type) {
-					case UploadPreprocessContainer:
-						send_to_js.SendUploadFilesPreprocess(sendToJsOnPreprocessPtr, v.fi, v.fullPath)
-
-					case ProgressContainer:
-						send_to_js.SendTransferFilesProgress(sendToJsOnProgressPtr, v.pInfo)
-
-					default:
-						log.Printf("ignored unexpected UploadFiles progress event type %T", progressEvent)
-					}
-				}
-			}
+	relay := newProgressRelay(func(event interface{}) {
+		switch v := event.(type) {
+		case UploadPreprocessContainer:
+			send_to_js.SendUploadFilesPreprocess(sendToJsOnPreprocessPtr, v.fi, v.fullPath)
+		case *mtpx.ProgressInfo:
+			send_to_js.SendTransferFilesProgress(sendToJsOnProgressPtr, v)
 		}
-	}()
-
-	stopRelay := func() {
-		stopRelayOnce.Do(func() {
-			close(done)
-			relayWaitGroup.Wait()
-		})
-	}
-	defer stopRelay()
+	})
+	defer relay.stop()
 
 	err = _uploadFiles(i.StorageId, i.Sources, i.Destination, i.Renames, i.PreprocessFiles,
 		func(fi *os.FileInfo, fullPath string, err error) error {
 			if err != nil {
 				return err
 			}
-
-			fileInfoSnapshot := *fi
-
-			progressMutex.Lock()
-			pInterface = UploadPreprocessContainer{
-				fi:       &fileInfoSnapshot,
-				fullPath: fullPath,
-			}
-			progressMutex.Unlock()
-
+			snapshot := *fi
+			relay.prepare(UploadPreprocessContainer{fi: &snapshot, fullPath: fullPath})
 			return nil
-		},
-		func(p *mtpx.ProgressInfo, err error) error {
-			if err != nil {
-				return err
-			}
-
-			progressSnapshot := *p
-
-			progressMutex.Lock()
-			pInterface = ProgressContainer{
-				pInfo: &progressSnapshot,
-			}
-			progressMutex.Unlock()
-
-			return nil
-		})
+		}, relay.progress)
+	relay.stop()
+	release()
 	if err != nil {
-		stopRelay()
 		send_to_js.SendError(sendToJsOnDonePtr, err)
 
 		return
 	}
 
-	stopRelay()
 	send_to_js.SendTransferFilesDone(sendToJsOnDonePtr)
 }
 
@@ -412,7 +350,8 @@ func DownloadFiles(downloadFilesInputJson *C.char, onPreprocessPtr, onProgressPt
 
 		return
 	}
-	defer unlockMtp()
+	release := transferRelease()
+	defer release()
 	resetTransferCancel()
 
 	i := DownloadFilesInput{}
@@ -425,92 +364,33 @@ func DownloadFiles(downloadFilesInputJson *C.char, onPreprocessPtr, onProgressPt
 		return
 	}
 
-	var pInterface interface{}
-	var progressMutex sync.Mutex
-	done := make(chan struct{})
-	var relayWaitGroup sync.WaitGroup
-	var stopRelayOnce sync.Once
-
-	relayWaitGroup.Add(1)
-	go func() {
-		defer relayWaitGroup.Done()
-
-		ticker := time.NewTicker(time.Millisecond * 250)
-		defer ticker.Stop()
-
-		for {
-			select {
-			case <-done:
-				return
-			case <-ticker.C:
-				progressMutex.Lock()
-				progressEvent := pInterface
-				pInterface = nil
-				progressMutex.Unlock()
-
-				if progressEvent != nil {
-					switch v := progressEvent.(type) {
-					case DownloadPreprocessContainer:
-						send_to_js.SendDownloadFilesPreprocess(sendToJsOnPreprocessPtr, v.fi)
-
-					case ProgressContainer:
-						send_to_js.SendTransferFilesProgress(sendToJsOnProgressPtr, v.pInfo)
-
-					default:
-						log.Printf("ignored unexpected DownloadFiles progress event type %T", progressEvent)
-					}
-				}
-			}
+	relay := newProgressRelay(func(event interface{}) {
+		switch v := event.(type) {
+		case DownloadPreprocessContainer:
+			send_to_js.SendDownloadFilesPreprocess(sendToJsOnPreprocessPtr, v.fi)
+		case *mtpx.ProgressInfo:
+			send_to_js.SendTransferFilesProgress(sendToJsOnProgressPtr, v)
 		}
-	}()
-
-	stopRelay := func() {
-		stopRelayOnce.Do(func() {
-			close(done)
-			relayWaitGroup.Wait()
-		})
-	}
-	defer stopRelay()
+	})
+	defer relay.stop()
 
 	err = _downloadFiles(i.StorageId, i.Sources, i.Destination, i.Renames, i.PreprocessFiles,
 		func(fi *mtpx.FileInfo, err error) error {
 			if err != nil {
 				return err
 			}
-
-			fileInfoSnapshot := *fi
-
-			progressMutex.Lock()
-			pInterface = DownloadPreprocessContainer{
-				fi: &fileInfoSnapshot,
-			}
-			progressMutex.Unlock()
-
+			snapshot := *fi
+			relay.prepare(DownloadPreprocessContainer{fi: &snapshot})
 			return nil
-		},
-		func(p *mtpx.ProgressInfo, err error) error {
-			if err != nil {
-				return err
-			}
-
-			progressSnapshot := *p
-
-			progressMutex.Lock()
-			pInterface = ProgressContainer{
-				pInfo: &progressSnapshot,
-			}
-			progressMutex.Unlock()
-
-			return nil
-		})
+		}, relay.progress)
+	relay.stop()
+	release()
 	if err != nil {
-		stopRelay()
 		send_to_js.SendError(sendToJsOnDonePtr, err)
 
 		return
 	}
 
-	stopRelay()
 	send_to_js.SendTransferFilesDone(sendToJsOnDonePtr)
 }
 

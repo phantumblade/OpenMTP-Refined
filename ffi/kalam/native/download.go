@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path"
 	"path/filepath"
@@ -188,6 +189,49 @@ func makeLocalFolder(dir string, modTime time.Time) error {
 	return os.Chtimes(dir, time.Now(), modTime.Local())
 }
 
+// Commit only a closed, complete file. Keep the temporary file on the same
+// volume so a failed read, write or rename never truncates an existing copy.
+func saveDownload(destination string, size int64, modified time.Time, receive func(*os.File) error) error {
+	f, err := os.CreateTemp(filepath.Dir(destination), ".openmtp-*.part")
+	if err != nil {
+		return localWriteError(err)
+	}
+	name := f.Name()
+	committed := false
+	defer func() {
+		if !committed {
+			if f != nil {
+				f.Close()
+			}
+			os.Remove(name)
+		}
+	}()
+	if err := receive(f); err != nil {
+		return err
+	}
+	stat, err := f.Stat()
+	if err != nil {
+		return localWriteError(err)
+	}
+	if stat.Size() != size {
+		return send_to_js.FileObjectReadError{Err: fmt.Errorf("incomplete MTP object: got %d bytes, expected %d", stat.Size(), size)}
+	}
+	if err := f.Close(); err != nil {
+		return localWriteError(err)
+	}
+	f = nil
+	if !modified.IsZero() {
+		if err := os.Chtimes(name, time.Now(), modified); err != nil {
+			return localWriteError(err)
+		}
+	}
+	if err := os.Rename(name, destination); err != nil {
+		return localWriteError(err)
+	}
+	committed = true
+	return nil
+}
+
 func downloadFilesFast(dev *mtp.Device, storageId uint32, sources []string, destination string,
 	renames map[string]string, preprocessFiles bool, preprocessCb mtpx.MtpPreprocessCb, progressCb mtpx.ProgressCb) error {
 	cache := newPhoneFolderCache(dev, storageId)
@@ -250,11 +294,6 @@ func downloadFilesFast(dev *mtp.Device, storageId uint32, sources []string, dest
 		pInfo.FileInfo = fi
 		pInfo.LatestSentTime = time.Now()
 
-		f, err := os.Create(item.destination)
-		if err != nil {
-			return localWriteError(err)
-		}
-
 		var prevSent int64
 
 		report := func(sent int64) error {
@@ -273,17 +312,13 @@ func downloadFilesFast(dev *mtp.Device, storageId uint32, sources []string, dest
 			return progressCb(&pInfo, nil)
 		}
 
-		restoreTimeout := withDataTimeout(dev)
-		err = dev.GetObject(fi.ObjectId, f, report)
-		restoreTimeout()
-		closeErr := f.Close()
-
+		err := saveDownload(item.destination, fi.Size, fi.ModTime, func(f *os.File) error {
+			restore := withDataTimeout(dev)
+			defer restore()
+			return dev.GetObject(fi.ObjectId, f, report)
+		})
 		if err != nil {
 			return err
-		}
-
-		if closeErr != nil {
-			return localWriteError(closeErr)
 		}
 
 		// some phones report fewer bytes than the file has
@@ -291,10 +326,6 @@ func downloadFilesFast(dev *mtp.Device, storageId uint32, sources []string, dest
 			if err := report(fi.Size); err != nil {
 				return err
 			}
-		}
-
-		if err := os.Chtimes(item.destination, time.Now(), fi.ModTime.Local()); err != nil {
-			return localWriteError(err)
 		}
 
 		pInfo.FilesSent = filesSent

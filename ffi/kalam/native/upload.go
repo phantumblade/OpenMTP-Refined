@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path"
 	"path/filepath"
@@ -70,13 +71,19 @@ func removeExistingPhoneFile(dev *mtp.Device, storageId, parentId uint32, name s
 		return err
 	}
 
-	return mtpx.DeleteFile(dev, storageId, []mtpx.FileProp{{ObjectId: existing.ObjectId}})
+	if existing.IsDir {
+		return send_to_js.SendObjectFailedError{Err: fmt.Errorf("cannot replace a phone folder with a file")}
+	}
+	if transferCancelled() {
+		return send_to_js.TransferCancelledError{}
+	}
+	return dev.DeleteObject(existing.ObjectId)
 }
 
 func sendObjectError(err error) error {
 	// a full phone is reported as such (see send_to_js processError)
 	var rc mtp.RCError
-	if errors.As(err, &rc) && rc == 0x2009 {
+	if errors.As(err, &rc) && (rc == mtp.RC_StoreFull || rc == mtp.RC_InvalidObjectHandle) {
 		return rc
 	}
 
@@ -190,15 +197,26 @@ func uploadFilesCancellable(dev *mtp.Device, storageId uint32, sources []string,
 				return err
 			}
 
-			if err := removeExistingPhoneFile(dev, storageId, parentId, name); err != nil {
-				return err
+			// Don't remove a phone copy if its replacement cannot be opened.
+			if !fi.Mode().IsRegular() {
+				return localReadError(fmt.Errorf("not a regular file"))
 			}
-
 			f, err := os.Open(localPath)
 			if err != nil {
 				return localReadError(err)
 			}
 			defer f.Close()
+
+			opened, err := f.Stat()
+			if err != nil {
+				return localReadError(err)
+			}
+			if !os.SameFile(fi, opened) || opened.Size() != fi.Size() {
+				return localReadError(fmt.Errorf("source changed before upload"))
+			}
+			if err := removeExistingPhoneFile(dev, storageId, parentId, name); err != nil {
+				return err
+			}
 
 			size := fi.Size()
 			compressedSize := uint32(0xFFFFFFFF)

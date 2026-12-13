@@ -450,7 +450,9 @@ func (d *Device) runTransaction(req *Container, rep *Container,
 			log.Printf("MTP data 0x%x bytes", h.Length)
 		}
 
-		dest.Write(rest)
+		if err := writePayload(dest, rest); err != nil {
+			return err
+		}
 
 		if len(rest)+usbHdrLen == fetchPacketSize || uint32(n) < h.Length {
 			// Special case: From appendix H in the MTP 1.1 spec, the
@@ -486,6 +488,9 @@ func (d *Device) runTransaction(req *Container, rep *Container,
 			err = binary.Read(finalBuf, binary.LittleEndian, h)
 		} else {
 			rest, _, err = d.fetchPacket(data[:], h)
+		}
+		if err != nil {
+			return err
 		}
 	}
 
@@ -557,11 +562,16 @@ func (d *Device) bulkWrite(hdr *usbBulkHeader, r io.Reader, size int64, req *Con
 			cpSize = size
 		}
 
-		_, err = io.CopyN(buf, r, cpSize)
+		if _, err = io.CopyN(buf, r, cpSize); err != nil {
+			return 0, err
+		}
 		d.dataPrint(d.sendEP, buf.Bytes())
-		_, err = d.h.BulkTransfer(d.sendEP, buf.Bytes(), d.Timeout)
+		written, err := d.h.BulkTransfer(d.sendEP, buf.Bytes(), d.Timeout)
 		if err != nil {
-			return cpSize, err
+			return 0, err
+		}
+		if written != buf.Len() {
+			return 0, io.ErrShortWrite
 		}
 		size -= cpSize
 		n += cpSize
@@ -581,9 +591,9 @@ func (d *Device) bulkWrite(hdr *usbBulkHeader, r io.Reader, size int64, req *Con
 			toread = buf[:int(size)]
 		}
 
-		m, err = r.Read(toread)
+		m, err = io.ReadFull(r, toread)
 		if err != nil {
-			break
+			return n, err
 		}
 		size -= int64(m)
 
@@ -591,8 +601,11 @@ func (d *Device) bulkWrite(hdr *usbBulkHeader, r io.Reader, size int64, req *Con
 		lastTransfer, err = d.h.BulkTransfer(d.sendEP, buf[:m], d.Timeout)
 		n += int64(lastTransfer)
 
-		if err != nil || lastTransfer == 0 {
-			break
+		if err != nil {
+			return n, err
+		}
+		if lastTransfer != m {
+			return n, io.ErrShortWrite
 		}
 
 		if err = progressCb(totalSize - size); err != nil {
@@ -608,6 +621,14 @@ func (d *Device) bulkWrite(hdr *usbBulkHeader, r io.Reader, size int64, req *Con
 	return n, err
 }
 
+func writePayload(w io.Writer, data []byte) error {
+	n, err := w.Write(data)
+	if err == nil && n != len(data) {
+		return io.ErrShortWrite
+	}
+	return err
+}
+
 func (d *Device) bulkRead(w io.Writer, progressCb ProgressFunc) (n int64, lastPacket []byte, err error) {
 	buf := make([]byte, readBufSize)
 	var lastRead int
@@ -616,21 +637,20 @@ func (d *Device) bulkRead(w io.Writer, progressCb ProgressFunc) (n int64, lastPa
 		toread := buf[:]
 		lastRead, err = d.h.BulkTransfer(d.fetchEP, toread, d.Timeout)
 		if err != nil {
-			break
+			return n, nil, err
 		}
 
 		if lastRead > 0 {
 			d.dataPrint(d.fetchEP, buf[:lastRead])
 
-			w, err := w.Write(buf[:lastRead])
-			n += int64(w)
-			if err != nil {
-				break
+			if err := writePayload(w, buf[:lastRead]); err != nil {
+				return n, nil, err
 			}
+			n += int64(lastRead)
 		}
 
 		if err = progressCb(n); err != nil {
-			break
+			return n, nil, err
 		}
 
 		if d.MTPDebug {
@@ -648,6 +668,9 @@ func (d *Device) bulkRead(w io.Writer, progressCb ProgressFunc) (n int64, lastPa
 		// the final packet and inspect it in the calling function.
 		var nullReadSize int
 		nullReadSize, err = d.h.BulkTransfer(d.fetchEP, buf[:], d.Timeout)
+		if err != nil {
+			return n, nil, err
+		}
 		if d.MTPDebug {
 			log.Printf("Expected null packet, read %d bytes", nullReadSize)
 		}

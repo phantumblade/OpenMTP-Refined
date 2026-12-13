@@ -72,7 +72,3 @@ type UploadPreprocessContainer struct {
 type DownloadPreprocessContainer struct {
 	fi *mtpx.FileInfo
 }
-
-type ProgressContainer struct {
-	pInfo *mtpx.ProgressInfo
-}

@@ -12,10 +12,13 @@ import (
 func processError(e error) (errorType ErrorType, errorMsg string) {
 	switch v := e.(type) {
 	case mtp.RCError:
-		if v == 0x2009 {
+		switch v {
+		case mtp.RC_StoreFull:
 			errorType = ErrorStorageFull
-			errorMsg = v.Error()
+		case mtp.RC_InvalidObjectHandle:
+			errorType = ErrorFileNotFound
 		}
+		errorMsg = v.Error()
 
 	case mtpx.MtpDetectFailedError:
 		errorType = ErrorMtpDetectFailed

@@ -70,7 +70,6 @@ import {
   USB_HOTPLUG_MAX_ATTEMPTS_TIMEOUT,
 } from '../../../constants';
 import {
-  arrayAverage,
   isArray,
   isEmpty,
   isFloat,
@@ -136,7 +135,6 @@ import {
 } from '../../../helpers/devTransferSim';
 import {
   forgetTransferCancel,
-  isTransferCancelRequested,
   isTransferCancelledError,
   requestTransferCancel,
   resendTransferCancel,
@@ -3275,7 +3273,8 @@ const mapDispatchToProps = (dispatch, _) =>
         ({ ...pasteArgs }, { ...listDirectoryArgs }, deviceType) =>
         async (_, getState) => {
           let sessionElapsedTime = 0;
-          const sessionTransferSpeeds = [];
+          let speedSum = 0;
+          let speedSamples = 0;
           let sessionTotalFiles = 0;
           let sessionTransferDirection;
           let settled = false;
@@ -3320,6 +3319,7 @@ const mapDispatchToProps = (dispatch, _) =>
             }
 
             activeTransferSessions.add(sessionId);
+            const requestedAt = Date.now();
             const startedAt = transferSession.startedAt || Date.now();
             let latestProgress = {
               ...transferSession,
@@ -3353,9 +3353,13 @@ const mapDispatchToProps = (dispatch, _) =>
 
               if (force || now - lastProgressDispatchAt >= 120) {
                 lastProgressDispatchAt = now;
-                dispatch(
-                  setFileTransferProgress(progressUpdate(latestProgress))
-                );
+                const update = progressUpdate(latestProgress);
+
+                if (isTransferPhaseTerminal(latestProgress.phase)) {
+                  update.cancelling = false;
+                }
+
+                dispatch(setFileTransferProgress(update));
               }
             };
 
@@ -3369,13 +3373,9 @@ const mapDispatchToProps = (dispatch, _) =>
 
               // stopped by the user between two files: not an error; what was
               // copied stays, and the clipboard too (to start again)
-              if (
-                isTransferCancelledError({ error, stderr }) ||
-                isTransferCancelRequested(sessionId)
-              ) {
-                forgetTransferCancel(sessionId);
+              forgetTransferCancel(sessionId);
+              if (isTransferCancelledError({ error, stderr })) {
                 getCurrentWindow().setProgressBar(-1);
-                dispatch(setFileTransferProgress({ cancelling: false }));
                 publishProgress(
                   {
                     phase: FILE_TRANSFER_PHASE.cancelled,
@@ -3497,6 +3497,8 @@ const mapDispatchToProps = (dispatch, _) =>
                 details: {
                   direction: sessionTransferDirection,
                   itemCount: transferItemsTotal,
+                  bytesTransferred: latestProgress.totalFileSizeSent || 0,
+                  durationMs: Date.now() - requestedAt,
                   elapsedTime: sessionElapsedTime,
                 },
               });
@@ -3504,9 +3506,9 @@ const mapDispatchToProps = (dispatch, _) =>
               analyticsService.sendEvent(EVENT_TYPE.FILE_TRANSFER_COMPLETED, {
                 'Transfer direction': sessionTransferDirection,
                 'Total files': sessionTotalFiles,
-                'Average transfer speed': `${arrayAverage(
-                  sessionTransferSpeeds
-                )} MB/s`,
+                'Average transfer speed': `${
+                  speedSamples ? speedSum / speedSamples : 0
+                } MB/s`,
                 'Elapsed time': sessionElapsedTime,
                 'Is files preprocessing enabled':
                   filesPreprocessingBeforeTransfer[sessionTransferDirection],
@@ -3532,13 +3534,17 @@ const mapDispatchToProps = (dispatch, _) =>
 
             // on pre process callback for file transfer
             const onPreprocess = ({ fullPath }) => {
-              getCurrentWindow().setProgressBar(0);
+              if (settled || firstProgressLogged) {
+                return;
+              }
+
               publishProgress({
                 phase: FILE_TRANSFER_PHASE.preparing,
                 currentFile: fullPath,
               });
 
               if (!preprocessLogged) {
+                getCurrentWindow().setProgressBar(0);
                 preprocessLogged = true;
                 logTransferEvent({
                   sessionId,
@@ -3563,6 +3569,10 @@ const mapDispatchToProps = (dispatch, _) =>
               totalFileProgress,
               direction,
             }) => {
+              if (settled) {
+                return;
+              }
+
               sessionElapsedTime = elapsedTime;
               sessionTotalFiles = totalFiles || transferItemsTotal;
               const progressDirection = direction || sessionTransferDirection;
@@ -3591,7 +3601,8 @@ const mapDispatchToProps = (dispatch, _) =>
                 Math.min(1, (visibleProgress || 0) / 100)
               );
 
-              sessionTransferSpeeds.push(normalizedSpeed);
+              speedSum += normalizedSpeed;
+              speedSamples += 1;
               publishProgress({
                 phase: FILE_TRANSFER_PHASE.transferring,
                 elapsedTime,
@@ -3613,7 +3624,10 @@ const mapDispatchToProps = (dispatch, _) =>
                 logTransferEvent({
                   sessionId,
                   event: 'first_progress_received',
-                  details: { direction: progressDirection },
+                  details: {
+                    direction: progressDirection,
+                    waitMs: Date.now() - requestedAt,
+                  },
                 });
               }
 
@@ -3694,10 +3708,13 @@ const mapDispatchToProps = (dispatch, _) =>
 
             const sessionId = actionSessionId;
 
+            settled = true;
+            forgetTransferCancel(sessionId);
             activeTransferSessions.delete(sessionId);
             dispatch(
               setFileTransferProgress({
                 ...pasteArgs.transferSession,
+                cancelling: false,
                 toggle: true,
                 sessionId,
                 phase: FILE_TRANSFER_PHASE.failed,
