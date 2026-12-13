@@ -97,6 +97,37 @@ async function main() {
   assert.strictEqual(limitedResult.directoriesScanned, 1);
   assert.strictEqual(limitedResult.truncated, true);
 
+  let cancelled = false;
+  let updates = 0;
+  const interrupted = await searchFileTreeBreadthFirst({
+    rootPath,
+    rootNodes: [rootNodes[0]],
+    query: 'photo',
+    deviceType: DEVICE_TYPE.mtp,
+    isCancelled: () => cancelled,
+    onProgress: () => {
+      updates += 1;
+    },
+    listFiles: async (dir) => {
+      cancelled = true;
+
+      return tree.get(dir);
+    },
+  });
+
+  assert.deepStrictEqual(interrupted, { cancelled: true, results: [] });
+  assert.strictEqual(updates, 1);
+
+  const repeated = await searchFileTreeBreadthFirst({
+    rootPath,
+    rootNodes: [rootNodes[0], rootNodes[0]],
+    query: 'photo',
+    deviceType: DEVICE_TYPE.mtp,
+    listFiles: async (dir) => tree.get(dir),
+  });
+
+  assert.strictEqual(repeated.directoriesScanned, 1);
+
   const ranked = sortSearchResults(bfsResult.results);
 
   for (let index = 1; index < ranked.length; index += 1) {

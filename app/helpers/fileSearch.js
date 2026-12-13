@@ -208,6 +208,11 @@ export async function searchFileTreeBreadthFirst({
   const directoryLimit = maxDirectories ?? (isMtp ? 400 : 2000);
   const timeLimit = timeoutMs ?? (isMtp ? 20000 : 15000);
   const startedAt = Date.now();
+
+  if (isCancelled()) {
+    return { cancelled: true, results: [] };
+  }
+
   const matchName = createNameMatcher(query);
   const visitedPaths = new Set([rootPath]);
   const queue = [];
@@ -225,7 +230,12 @@ export async function searchFileTreeBreadthFirst({
   const pendingDirectories = () => queue.length - queueHead;
 
   safeRootNodes.forEach((item) => {
-    if (item && item.isFolder && !item.symlink) {
+    if (
+      item &&
+      item.isFolder &&
+      !item.symlink &&
+      !visitedPaths.has(item.path)
+    ) {
       queue.push({ path: item.path, depth: 1 });
       visitedPaths.add(item.path);
     }
@@ -279,6 +289,10 @@ export async function searchFileTreeBreadthFirst({
         }
       })
     );
+
+    if (isCancelled()) {
+      return { cancelled: true, results: [] };
+    }
 
     directoriesScanned += batch.length;
 

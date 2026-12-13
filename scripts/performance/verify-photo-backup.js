@@ -1,10 +1,76 @@
 const assert = require('assert');
 const {
+  backupDirectory,
+  inspectBackupFiles,
   planPhotoBackup,
   planTotals,
 } = require('../../app/helpers/photoBackupPlan');
 
-function main() {
+async function main() {
+  const missing = Object.assign(new Error('missing'), { code: 'ENOENT' });
+  const denied = Object.assign(new Error('denied'), { code: 'EACCES' });
+  const files = Array.from({ length: 100 }, (_, i) => ({ name: String(i) }));
+  let active = 0;
+  let peak = 0;
+  const inspect = async (file) => {
+    if (file === '/Backup') {
+      return { isDirectory: () => true };
+    }
+
+    active += 1;
+    peak = Math.max(peak, active);
+    await Promise.resolve();
+    active -= 1;
+
+    if (file === '/Backup/1') {
+      throw missing;
+    }
+
+    return { isFile: () => file !== '/Backup/2', size: 15 };
+  };
+  const index = await inspectBackupFiles(
+    '/Backup',
+    files,
+    inspect,
+    () => false
+  );
+
+  assert.strictEqual(peak, 32);
+  assert.strictEqual(index.size, 99);
+  assert.strictEqual(index.get('2'), null);
+  assert.strictEqual(index.get('3'), 15);
+  assert.throws(() => backupDirectory('/Backup', '/DCIM', '/Music'));
+  await assert.rejects(
+    inspectBackupFiles(
+      '/Missing',
+      [{ name: '../a.jpg' }],
+      async () => {
+        throw missing;
+      },
+      () => false
+    ),
+    /Invalid backup file name/
+  );
+  assert.strictEqual(
+    (await inspectBackupFiles('/Backup', files, inspect, () => true)).size,
+    0
+  );
+  await assert.rejects(
+    inspectBackupFiles(
+      '/Backup',
+      files,
+      async (file) => {
+        if (file !== '/Backup') {
+          throw denied;
+        }
+
+        return inspect(file);
+      },
+      () => false
+    ),
+    { code: 'EACCES' }
+  );
+
   const phoneFolders = [
     {
       dir: '/DCIM',
@@ -81,4 +147,8 @@ function main() {
   console.log('Photo backup plan invariants: ok');
 }
 
-main();
+main().catch((error) => {
+  // eslint-disable-next-line no-console
+  console.error(error);
+  process.exitCode = 1;
+});

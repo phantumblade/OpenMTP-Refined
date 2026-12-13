@@ -14,11 +14,14 @@ import {
   createTransferSessionId,
   initialFileTransferProgress,
   isTransferPhaseActive,
+  isTransferPhaseTerminal,
   normalizeTransferError,
   progressUpdate,
 } from '../../helpers/fileTransfer';
 import {
   PHOTO_BACKUP_SOURCE,
+  backupDirectory,
+  inspectBackupFiles,
   planPhotoBackup,
   planTotals,
 } from '../../helpers/photoBackupPlan';
@@ -33,23 +36,6 @@ import { translate } from '../../i18n';
 import { log } from '../../utils/log';
 
 const remote = getRemoteWindow();
-
-// name -> size of the files of a Mac folder (empty if it doesn't exist yet)
-const localFiles = (dir) => {
-  const files = new Map();
-
-  try {
-    fs.readdirSync(dir, { withFileTypes: true }).forEach((entry) => {
-      if (entry.isFile()) {
-        files.set(entry.name, fs.statSync(`${dir}/${entry.name}`).size);
-      }
-    });
-  } catch (e) {
-    // a folder that isn't there has nothing in it
-  }
-
-  return files;
-};
 
 // Asks where the backup goes (the first time, or to change it).
 export const choosePhotoBackupFolder = async (appLanguage) => {
@@ -105,6 +91,8 @@ export function runPhotoBackup({ destinationRoot }) {
     };
     let lastDispatchAt = 0;
     const { sessionId } = latest;
+    const superseded = () =>
+      getState().Home.fileTransfer.progress.sessionId !== sessionId;
 
     const publish = (updates, force = true) => {
       const now = Date.now();
@@ -116,6 +104,10 @@ export function runPhotoBackup({ destinationRoot }) {
         // put it (in the background or not)
         const payload = lastDispatchAt === 0 ? latest : progressUpdate(latest);
 
+        if (isTransferPhaseTerminal(latest.phase)) {
+          payload.cancelling = false;
+        }
+
         lastDispatchAt = now;
         dispatch({
           type: actionTypes.SET_FILE_TRANSFER_PROGRESS,
@@ -125,6 +117,12 @@ export function runPhotoBackup({ destinationRoot }) {
     };
 
     const end = (phase, updates = {}) => {
+      forgetTransferCancel(sessionId);
+
+      if (superseded()) {
+        return;
+      }
+
       appWindow.setProgressBar(-1);
       publish({ phase, completedAt: Date.now(), ...updates });
     };
@@ -135,9 +133,11 @@ export function runPhotoBackup({ destinationRoot }) {
       // 1. the phone's camera tree
       const phoneFolders = [];
       const pending = [PHOTO_BACKUP_SOURCE];
+      const visited = new Set(pending);
+      const localIndex = new Map();
 
-      while (pending.length > 0) {
-        const dir = pending.shift();
+      for (let i = 0; i < pending.length; i += 1) {
+        const dir = pending[i];
         const { error, stderr, data } =
           // eslint-disable-next-line no-await-in-loop
           await fileExplorerController.listFilesForSearch({
@@ -146,6 +146,10 @@ export function runPhotoBackup({ destinationRoot }) {
             ignoreHidden: true,
             storageId,
           });
+
+        if (superseded()) {
+          return;
+        }
 
         if (error || stderr || !Array.isArray(data)) {
           end(FILE_TRANSFER_PHASE.failed, {
@@ -158,15 +162,36 @@ export function runPhotoBackup({ destinationRoot }) {
           return;
         }
 
-        phoneFolders.push({
-          dir,
-          files: data
-            .filter((item) => !item.isFolder)
-            .map(({ name, path, size }) => ({ name, path, size })),
-        });
+        const files = data
+          .filter((item) => !item.isFolder)
+          .map(({ name, path, size }) => ({ name, path, size }));
+        const localDir = backupDirectory(
+          destinationRoot,
+          PHOTO_BACKUP_SOURCE,
+          dir
+        );
+        // eslint-disable-next-line no-await-in-loop
+        const existing = await inspectBackupFiles(
+          localDir,
+          files,
+          fs.promises.lstat,
+          superseded
+        );
+
+        if (superseded()) {
+          return;
+        }
+
+        localIndex.set(localDir, existing);
+        phoneFolders.push({ dir, files });
         data
-          .filter((item) => item.isFolder)
-          .forEach((item) => pending.push(item.path));
+          .filter((item) => item.isFolder && !item.symlink)
+          .forEach((item) => {
+            if (!visited.has(item.path)) {
+              visited.add(item.path);
+              pending.push(item.path);
+            }
+          });
         publish({ currentFile: dir });
       }
 
@@ -174,7 +199,7 @@ export function runPhotoBackup({ destinationRoot }) {
       const plan = planPhotoBackup({
         phoneFolders,
         destinationRoot,
-        localFiles,
+        localFiles: (dir) => localIndex.get(dir),
       });
       const totals = planTotals(plan);
       const note =
@@ -225,9 +250,17 @@ export function runPhotoBackup({ destinationRoot }) {
               fileList: step.files,
               direction: FILE_TRANSFER_DIRECTION.download,
               onPreprocess: ({ fullPath }) => {
+                if (settled || superseded()) {
+                  return;
+                }
+
                 publish({ currentFile: fullPath }, false);
               },
               onProgress: (progress) => {
+                if (settled || superseded()) {
+                  return;
+                }
+
                 resendTransferCancel(sessionId);
 
                 const sentBytes = doneBytes + (progress.totalFileSizeSent || 0);
@@ -271,24 +304,43 @@ export function runPhotoBackup({ destinationRoot }) {
       for (let index = 0; index < steps.length; index += 1) {
         const step = steps[index];
 
-        fs.mkdirSync(step.localDir, { recursive: true });
+        // eslint-disable-next-line no-await-in-loop
+        await fs.promises.mkdir(step.localDir, { recursive: true });
+
+        if (superseded()) {
+          return;
+        }
+
+        if (isTransferCancelRequested(sessionId)) {
+          end(FILE_TRANSFER_PHASE.cancelled, {
+            filesSent: doneFiles,
+            totalFileSizeSent: doneBytes,
+          });
+
+          return;
+        }
 
         // eslint-disable-next-line no-await-in-loop
         const result = await copyStep(step, doneFiles, doneBytes);
 
+        if (superseded()) {
+          forgetTransferCancel(sessionId);
+
+          return;
+        }
+
         // stopped by the user: what was copied stays
         if (
-          isTransferCancelRequested(sessionId) ||
+          (!result.error && isTransferCancelRequested(sessionId)) ||
           isTransferCancelledError({ error: result.error })
         ) {
-          forgetTransferCancel(sessionId);
-          dispatch({
-            type: actionTypes.SET_FILE_TRANSFER_PROGRESS,
-            payload: { cancelling: false },
-          });
           end(FILE_TRANSFER_PHASE.cancelled, {
-            filesSent: doneFiles,
-            totalFileSizeSent: doneBytes,
+            filesSent: result.error
+              ? latest.filesSent
+              : doneFiles + step.files.length,
+            totalFileSizeSent: result.error
+              ? latest.totalFileSizeSent
+              : doneBytes + step.bytes,
           });
 
           return;
