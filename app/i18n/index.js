@@ -917,13 +917,18 @@ const italian = {
   'Move to Trash?': 'Spostare nel Cestino?',
   'The selected items will be moved to the Trash.':
     'Gli elementi selezionati verranno spostati nel Cestino.',
-  'See your selection at a glance': 'La selezione a colpo d’occhio',
-  'While you pick files, two chips next to Sort by show how many items are selected and their total size, changing colour and shape as the copy gets heavier. Click empty space or press Esc to clear.':
-    'Mentre scegli i file, due targhette accanto a Ordina per mostrano quanti elementi hai selezionato e il peso complessivo, cambiando colore e forma man mano che la copia diventa più pesante. Fai clic nello spazio vuoto o premi Esc per deselezionare.',
-  'Move to Trash from the context menu':
-    'Sposta nel Cestino dal menu contestuale',
-  'Right-click now lets you move Mac files straight to the Trash (and delete items on the phone).':
-    'Dal tasto destro ora puoi spostare i file del Mac direttamente nel Cestino (ed eliminare elementi sul telefono).',
+  'See your selection at a glance': 'Selezione a colpo d’occhio',
+  'Smooth Material 3 motion into the background pill, Cancel with resume, steady time left and stronger USB handling for big videos.':
+    'Animazione Material 3 fluida verso la pillola in background, tasto Annulla con ripresa, tempo rimasto stabile e copie più solide per i video grandi.',
+  'When files already exist at the destination, choose for each one to replace, keep both or skip.':
+    'Quando un file è già presente a destinazione, decidi per ciascuno se sostituirlo, tenerli entrambi o saltarlo.',
+  'Bundled OpenDyslexic font offline and a dedicated High contrast (Material 3 AAA) switch in Settings.':
+    'Font OpenDyslexic incluso offline e interruttore dedicato Alto contrasto (Material 3 AAA) nelle Impostazioni.',
+  'Live count and size chips next to Sort by, Finder-accurate Cmd/Shift selection and Esc or empty-space click to clear.':
+    'Targhette con numero e peso accanto a Ordina per, selezione Cmd/Shift precisa stile Finder e deselezione con Esc o clic nello spazio vuoto.',
+  'Move to Trash from the context menu': 'Sposta nel Cestino dal tasto destro',
+  'Right-click Mac files to send them straight to the Trash, or delete items on the phone.':
+    'Fai clic destro sui file del Mac per mandarli subito nel Cestino, oppure elimina elementi dal telefono.',
   'OpenDyslexic (dyslexia-friendly)':
     'OpenDyslexic (alta leggibilità dislessia)',
   'High contrast': 'Alto contrasto',

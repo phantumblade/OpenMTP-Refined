@@ -11,75 +11,48 @@ export const WHATS_NEW_ITEMS = [
   // 4.1.9
   {
     since: '4.1.9',
-    weight: 55,
-    icon: 'cancel',
-    title: 'Stop a copy',
-    chip: 'Stop a copy',
-    description:
-      'A running copy now has Cancel: it finishes the file it is on and stops there, so nothing is left half copied. What was copied stays, and Start again picks it up.',
-  },
-  {
-    since: '4.1.9',
-    weight: 65,
-    icon: 'library_add',
-    title: 'Already there? You choose, item by item',
-    chip: 'Already there? You choose, item by item',
-    description:
-      'When some items are already at the destination, the copy window lists them and asks what to do with each one: replace it (folders are merged), keep both (the new one gets a name like “IMG (1).jpg”) or skip it. One already the same size is suggested to skip, so a copy that stopped can be finished without copying everything again.',
-  },
-  {
-    since: '4.1.9',
-    weight: 60,
-    icon: 'usb',
-    title: 'Steadier copies of big videos',
-    chip: 'Steadier copies of big videos',
-    description:
-      'While a file is moving the app now waits up to a minute for a phone that goes quiet, instead of 15 seconds, so a short pause of the phone no longer breaks the USB connection. The arrow in the copy window points the way the files go.',
-  },
-  {
-    since: '4.1.9',
-    weight: 50,
-    icon: 'timer',
-    title: 'A time left you can trust',
-    chip: 'A time left you can trust',
-    description:
-      'The time left counts from the first byte, leaves out the moments the phone waits and goes down like a clock, one second at a time, catching up with a change of speed without jumping about.',
-  },
-  {
-    since: '4.1.9',
-    weight: 70,
+    weight: 80,
     icon: 'cookie',
     title: 'A copy window that comes alive',
     chip: 'A copy window that comes alive',
     description:
-      'One big Material shape tells how the copy is going: it spins with the speed, leaves little shapes behind as it advances, waits with a pause when the phone stops or a file is already there, and bursts into a check when done. It shrinks into the pill and grows back without stretching.',
+      'Smooth Material 3 motion into the background pill, Cancel with resume, steady time left and stronger USB handling for big videos.',
   },
   {
     since: '4.1.9',
-    weight: 48,
-    icon: 'checklist',
-    title: 'See your selection at a glance',
-    chip: 'See your selection at a glance',
+    weight: 72,
+    icon: 'library_add',
+    title: 'Already there? You choose, item by item',
+    chip: 'Already there? You choose, item by item',
     description:
-      'While you pick files, two chips next to Sort by show how many items are selected and their total size, changing colour and shape as the copy gets heavier. Click empty space or press Esc to clear.',
+      'When files already exist at the destination, choose for each one to replace, keep both or skip.',
   },
   {
     since: '4.1.9',
-    weight: 46,
+    weight: 68,
     icon: 'accessibility_new',
     title: 'Accessibility: OpenDyslexic and High contrast',
     chip: 'OpenDyslexic & High contrast',
     description:
-      'OpenDyslexic is now bundled offline in Settings → Interface font, alongside a dedicated High contrast toggle for Material 3 AAA legibility.',
+      'Bundled OpenDyslexic font offline and a dedicated High contrast (Material 3 AAA) switch in Settings.',
   },
   {
     since: '4.1.9',
-    weight: 42,
+    weight: 62,
+    icon: 'checklist',
+    title: 'See your selection at a glance',
+    chip: 'See your selection at a glance',
+    description:
+      'Live count and size chips next to Sort by, Finder-accurate Cmd/Shift selection and Esc or empty-space click to clear.',
+  },
+  {
+    since: '4.1.9',
+    weight: 56,
     icon: 'delete',
     title: 'Move to Trash from the context menu',
     chip: 'Move to Trash from the context menu',
     description:
-      'Right-click now lets you move Mac files straight to the Trash (and delete items on the phone).',
+      'Right-click Mac files to send them straight to the Trash, or delete items on the phone.',
   },
   {
     since: '4.1.9',
