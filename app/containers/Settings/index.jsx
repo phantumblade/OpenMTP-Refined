@@ -181,6 +181,16 @@ class Settings extends Component {
     );
   };
 
+  _handleAppHighContrastChange = (event, value, deviceType) => {
+    this._handleSetCommonSettingsChange(
+      {
+        key: 'appHighContrast',
+        value,
+      },
+      deviceType
+    );
+  };
+
   _handleAppMenuStyleChange = (event, value, deviceType) => {
     this._handleSetCommonSettingsChange(
       {
@@ -286,6 +296,7 @@ class Settings extends Component {
         onAppUiScaleChange={this._handleAppUiScaleChange}
         onAppAccentColorChange={this._handleAppAccentColorChange}
         onAppColorStyleChange={this._handleAppColorStyleChange}
+        onAppHighContrastChange={this._handleAppHighContrastChange}
         onAppMenuStyleChange={this._handleAppMenuStyleChange}
         onShowLocalPaneChange={this._handleShowLocalPaneChange}
         onShowLocalPaneOnLeftSideChange={

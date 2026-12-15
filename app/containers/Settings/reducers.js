@@ -42,6 +42,7 @@ export const initialState = {
   appFontFamily: APP_FONT_FAMILY_TYPE.googleSansFlex,
   appColorStyle: APP_COLOR_STYLE_TYPE.vibrant,
   appAccentColor: APP_ACCENT_COLOR_TYPE.blue,
+  appHighContrast: false,
   // generation of the default look; see helpers/designGeneration
   designGeneration: DESIGN_GENERATION,
   appMenuStyle: APP_MENU_STYLE_TYPE.standard,

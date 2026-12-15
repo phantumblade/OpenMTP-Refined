@@ -48,3 +48,23 @@
   font-display: swap;
   src: url('../fonts/FacultyGlyphic-Regular.ttf') format('truetype');
 }
+
+// OpenDyslexic (Regular 400 + Bold 700), SIL Open Font License, see
+// THIRD_PARTY_NOTICES/OPENDYSLEXIC_LICENSE.txt.
+@font-face {
+  font-family: 'OpenDyslexic';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/opendyslexic/opendyslexic-latin-400-normal.woff2')
+    format('woff2');
+}
+
+@font-face {
+  font-family: 'OpenDyslexic';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../fonts/opendyslexic/opendyslexic-latin-700-normal.woff2')
+    format('woff2');
+}

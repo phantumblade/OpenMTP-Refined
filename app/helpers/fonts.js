@@ -29,6 +29,12 @@ export const FACULTY_GLYPHIC_FONT_FAMILY = [
 // started from Inter; bundled offline, see styles/scss/themes/fonts.scss
 export const ALLO_FONT_FAMILY = ['"Allo"', SYSTEM_FONT_FAMILY].join(',');
 
+// OpenDyslexic (Regular + Bold), dyslexia-friendly typeface; bundled offline
+export const OPEN_DYSLEXIC_FONT_FAMILY = [
+  '"OpenDyslexic"',
+  SYSTEM_FONT_FAMILY,
+].join(',');
+
 // roundness (ROND axis) each typeface is set at: Google Sans Flex fully
 // round (the Expressive setting), Allo at its own "Friendly" default
 export const getAppFontRoundness = (appFontFamily) =>
@@ -36,6 +42,8 @@ export const getAppFontRoundness = (appFontFamily) =>
 
 export const getAppFontFamily = (appFontFamily) => {
   switch (appFontFamily) {
+    case APP_FONT_FAMILY_TYPE.openDyslexic:
+      return OPEN_DYSLEXIC_FONT_FAMILY;
     case APP_FONT_FAMILY_TYPE.allo:
       return ALLO_FONT_FAMILY;
     case APP_FONT_FAMILY_TYPE.facultyGlyphic:

@@ -93,6 +93,10 @@ export const makeAppColorStyle = createSelector(make, (state) =>
   state ? state.appColorStyle : initialState.appColorStyle
 );
 
+export const makeAppHighContrast = createSelector(make, (state) =>
+  state ? Boolean(state.appHighContrast) : initialState.appHighContrast
+);
+
 export const makeAppMenuStyle = createSelector(make, (state) =>
   state ? state.appMenuStyle : initialState.appMenuStyle
 );

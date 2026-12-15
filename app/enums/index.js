@@ -34,6 +34,7 @@ export const APP_FONT_FAMILY_TYPE = {
   system: 'system',
   facultyGlyphic: 'facultyGlyphic',
   allo: 'allo',
+  openDyslexic: 'openDyslexic',
 };
 
 // Colour the Material 3 palette is generated from; "system" follows the

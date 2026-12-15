@@ -28,6 +28,7 @@ import {
   makeAppFontFamily,
   makeAppAccentColor,
   makeAppColorStyle,
+  makeAppHighContrast,
   makeAppUiScale,
 } from '../Settings/selectors';
 import { applyUiScale } from '../../helpers/uiScale';
@@ -105,6 +106,7 @@ class App extends Component {
       appFontFamily,
       appColorStyle,
       appAccentColor,
+      appHighContrast,
     } = this.props;
     const appThemeMode = getAppThemeMode(appThemeModeSettings);
 
@@ -114,6 +116,7 @@ class App extends Component {
         appFontFamily,
         appColorStyle,
         appAccentColor,
+        appHighContrast,
       })
     );
   };
@@ -216,6 +219,7 @@ const mapStateToProps = (state) => {
     appFontFamily: makeAppFontFamily(state),
     appColorStyle: makeAppColorStyle(state),
     appAccentColor: makeAppAccentColor(state),
+    appHighContrast: makeAppHighContrast(state),
     appUiScale: makeAppUiScale(state),
   };
 };

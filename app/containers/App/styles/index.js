@@ -12,6 +12,7 @@ import { prefersHighContrast } from '../../../helpers/theme';
 import {
   getAppAccentColorSetting,
   getAppColorStyleSetting,
+  getAppHighContrastSetting,
 } from '../../../helpers/settings';
 import { resolveAccentColor } from '../../../helpers/accentColor';
 import { APP_ACCENT_COLOR_TYPE, APP_COLOR_STYLE_TYPE } from '../../../enums';
@@ -113,10 +114,10 @@ export const getColorTokens = (
   return highContrast ? style.highContrast : style.standard;
 };
 
-// The colour style chosen in Settings; M3 high contrast level when macOS
-// "Increase contrast" is on
+// The colour style chosen in Settings; M3 high contrast level when enabled
+// in Settings or when macOS "Increase contrast" is on
 export const getColorPalette = (
-  highContrast = prefersHighContrast(),
+  highContrast = getAppHighContrastSetting() || prefersHighContrast(),
   colorStyle = getAppColorStyleSetting(),
   accentColor = getAppAccentColorSetting()
 ) => {
@@ -139,9 +140,10 @@ export const getColorPalette = (
 export const getCurrentThemePalette = (
   appThemeMode,
   colorStyle,
-  accentColor
+  accentColor,
+  highContrast
 ) => {
-  return getColorPalette(undefined, colorStyle, accentColor)[appThemeMode];
+  return getColorPalette(highContrast, colorStyle, accentColor)[appThemeMode];
 };
 
 const EMPHASIZED_DECELERATE = 'cubic-bezier(0.05, 0.7, 0.1, 1)';
@@ -433,12 +435,20 @@ const m3ComponentOverrides = (m3) => ({
 });
 
 export const materialUiTheme = ({ ...args }) => {
-  const { appThemeMode, appFontFamily, appColorStyle, appAccentColor } = args;
+  const {
+    appThemeMode,
+    appFontFamily,
+    appColorStyle,
+    appAccentColor,
+    appHighContrast,
+  } = args;
+  const highContrast = Boolean(appHighContrast) || prefersHighContrast();
 
   const palette = getCurrentThemePalette(
     appThemeMode,
     appColorStyle,
-    appAccentColor
+    appAccentColor,
+    highContrast
   );
   const fontFamily = getAppFontFamily(appFontFamily);
 

@@ -225,6 +225,7 @@ export default class SettingsDialog extends PureComponent {
       appUiScale,
       appColorStyle,
       appAccentColor,
+      appHighContrast,
       appMenuStyle,
       styles,
       enableAutoUpdateCheck,
@@ -251,6 +252,7 @@ export default class SettingsDialog extends PureComponent {
       onAppUiScaleChange,
       onAppAccentColorChange,
       onAppColorStyleChange,
+      onAppHighContrastChange,
       onAppMenuStyleChange,
       onShowLocalPaneChange,
       onShowLocalPaneOnLeftSideChange,
@@ -421,6 +423,16 @@ export default class SettingsDialog extends PureComponent {
                             >
                               Allo
                             </MenuItem>
+                            <MenuItem
+                              value={APP_FONT_FAMILY_TYPE.openDyslexic}
+                              style={{
+                                fontFamily: getAppFontFamily(
+                                  APP_FONT_FAMILY_TYPE.openDyslexic
+                                ),
+                              }}
+                            >
+                              {t('OpenDyslexic (dyslexia-friendly)')}
+                            </MenuItem>
                           </Select>
                         ),
                       })}
@@ -495,6 +507,16 @@ export default class SettingsDialog extends PureComponent {
                           {resolveUiScale(appUiScale)}%
                         </span>
                       </div>
+                      {this.renderSwitchRow({
+                        icon: 'contrast',
+                        title: t('High contrast'),
+                        description: t(
+                          'Boosts text and control contrast to Material 3 AAA levels. Also follows macOS Increase Contrast.'
+                        ),
+                        checked: Boolean(appHighContrast),
+                        onChange: (event) =>
+                          onAppHighContrastChange(event, event.target.checked),
+                      })}
                     </>
                   ),
                 })}

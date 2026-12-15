@@ -35,6 +35,12 @@ export const getAppAccentColorSetting = () => {
   return setting?.appAccentColor ?? initialState.appAccentColor;
 };
 
+export const getAppHighContrastSetting = () => {
+  const setting = settingsStorage.getItems(['appHighContrast']);
+
+  return Boolean(setting?.appHighContrast ?? initialState.appHighContrast);
+};
+
 export const getMtpModeSetting = () => {
   const setting = settingsStorage.getItems(['mtpMode']);
 
