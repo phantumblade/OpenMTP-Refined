@@ -4,14 +4,13 @@
 import { SPRING, springTiming } from '../components/m3/transferHero/engine';
 
 // Transfer dialog <-> background pill as one container that changes size
-// (Material 3 "container transform"). Scaling the dialog into the pill
-// stretched its text and icons and left both visible at the end; here:
-// - a plain surface with the container's colour, corners and shadow really
-//   changes size (left/top/width/height) between the two rects;
-// - the content going away fades out within the first sixth, clipped to the
-//   surface; the content arriving fades in after the middle;
-// - the living shape flies on its own, scaled evenly, between the dialog's
-//   hero and the pill's icon, and hands over to the real one at the end.
+// (Material 3 "container transform"):
+// - a plain surface changes size on the spatial spring while its colour and
+//   shadow glide on a smooth non-overshooting effects curve (M3 Expressive);
+// - outgoing and incoming content overlap slightly so the container never
+//   sits empty mid-flight;
+// - the hero and the pill icon cross-fade along the exact same flight path
+//   so the light-blue hero never vanishes against the primary-blue pill.
 
 const RADIUS = 28;
 const PAPER_CORE = '[data-transfer-core]';
@@ -19,6 +18,7 @@ const PILL = '[data-transfer-pill]';
 const PILL_ICON = '[data-transfer-pill-icon]';
 // below the dialog (1300), above the app and the pill's usual layer (1200)
 const SURFACE_Z = 1250;
+const EFFECTS_EASE = 'cubic-bezier(0.2, 0, 0, 1)';
 
 const rectOf = (node) => {
   const r = node.getBoundingClientRect();
@@ -27,10 +27,10 @@ const rectOf = (node) => {
 };
 
 const box = (r) => ({
-  left: `${r.left}px`,
-  top: `${r.top}px`,
-  width: `${r.width}px`,
-  height: `${r.height}px`,
+  left: `${r.left.toFixed(2)}px`,
+  top: `${r.top.toFixed(2)}px`,
+  width: `${r.width.toFixed(2)}px`,
+  height: `${r.height.toFixed(2)}px`,
 });
 
 // the dialog's own clip, following the surface while it is inside the dialog
@@ -57,6 +57,12 @@ const linear = (t) => ({
   fill: 'both',
 });
 
+const effects = (t, ratio = 0.82) => ({
+  duration: Math.max(120, Math.round(t.duration * ratio)),
+  easing: EFFECTS_EASE,
+  fill: 'both',
+});
+
 const fixedNode = (tag, zIndex) => {
   const node = document.createElement(tag);
 
@@ -68,58 +74,55 @@ const fixedNode = (tag, zIndex) => {
 const makeSurface = (shadow) => {
   const surface = fixedNode('div', SURFACE_Z);
 
+  surface.style.boxSizing = 'border-box';
   surface.style.borderRadius = `${RADIUS}px`;
   surface.style.boxShadow = shadow;
+  surface.style.willChange = 'left, top, width, height, background-color';
 
   return surface;
 };
 
-// a copy of the hero's shape, flying from [from] to [to] (its size scales
-// evenly with the width of the rects)
-const flyCore = (core, from, to, t) => {
-  const ghost = core.cloneNode(true);
-  const size = core.offsetWidth || 172;
-  const at = (r) =>
-    `translate(${(r.left + r.width / 2 - size / 2).toFixed(1)}px, ${(
-      r.top +
-      r.height / 2 -
-      size / 2
-    ).toFixed(1)}px) scale(${(r.width / size).toFixed(4)})`;
+const transformAt = (r, size) =>
+  `translate(${(r.left + r.width / 2 - size / 2).toFixed(2)}px, ${(
+    r.top +
+    r.height / 2 -
+    size / 2
+  ).toFixed(2)}px) scale(${(r.width / size).toFixed(4)})`;
+
+// Clone [source] and fly it evenly from [from] to [to] with custom opacity
+// keyframes so the hero and pill icon can cross-fade smoothly in mid-air.
+const flyClone = (source, from, to, t, opacityFrames, extraStyle = '') => {
+  const ghost = source.cloneNode(true);
+  const size = source.offsetWidth || from.width || 44;
 
   ghost.removeAttribute('data-morph-target');
   ghost.removeAttribute('data-transfer-core');
-  ghost.style.cssText = `position:fixed;left:0;top:0;width:${size}px;height:${size}px;margin:0;pointer-events:none;z-index:1302;transform-origin:center`;
+  ghost.removeAttribute('data-transfer-pill-icon');
+  ghost.style.cssText = `position:fixed;left:0;top:0;width:${size}px;height:${size}px;margin:0;pointer-events:none;z-index:1302;transform-origin:center;will-change:transform,opacity;${extraStyle}`;
   document.body.appendChild(ghost);
 
   let target = to;
   const move = ghost.animate(
-    [{ transform: at(from) }, { transform: at(to) }],
+    [
+      { transform: transformAt(from, size) },
+      { transform: transformAt(to, size) },
+    ],
     t
   );
-  const anims = [
-    move,
-    // it hands over to the real shape at the other end
-    ghost.animate(
-      [
-        { opacity: 1 },
-        { opacity: 1, offset: 0.84 },
-        { opacity: 0, offset: 0.92 },
-        { opacity: 0 },
-      ],
-      linear(t)
-    ),
-  ];
+  const anims = [move, ghost.animate(opacityFrames, linear(t))];
 
-  // follow the real shape if it moves while the copy flies to it
   const retarget = (rect) => {
     if (
-      Math.abs(rect.left - target.left) + Math.abs(rect.top - target.top) >
-      0.5
+      Math.abs(rect.left - target.left) +
+        Math.abs(rect.top - target.top) +
+        Math.abs(rect.width - target.width) +
+        Math.abs(rect.height - target.height) >
+      0.25
     ) {
       target = rect;
       move.effect.setKeyframes([
-        { transform: at(from) },
-        { transform: at(target) },
+        { transform: transformAt(from, size) },
+        { transform: transformAt(target, size) },
       ]);
     }
   };
@@ -127,10 +130,17 @@ const flyCore = (core, from, to, t) => {
   return { node: ghost, anims, retarget };
 };
 
-const HAND_OVER = [
+const HAND_OVER_TO_PILL = [
   { opacity: 0 },
-  { opacity: 0, offset: 0.84 },
-  { opacity: 1, offset: 0.92 },
+  { opacity: 0, offset: 0.56 },
+  { opacity: 1, offset: 0.7 },
+  { opacity: 1 },
+];
+
+const HAND_OVER_TO_HERO = [
+  { opacity: 0 },
+  { opacity: 0, offset: 0.54 },
+  { opacity: 1, offset: 0.68 },
   { opacity: 1 },
 ];
 
@@ -161,7 +171,8 @@ export const morphDialogToPill = (paper, backdrop) => {
   const from = rectOf(paper);
   const paperStyle = getComputedStyle(paper);
   const paperColor = paperStyle.backgroundColor;
-  const surface = makeSurface(paperStyle.boxShadow);
+  const paperShadow = paperStyle.boxShadow;
+  const surface = makeSurface(paperShadow);
   const core = paper.querySelector(PAPER_CORE);
   const coreRect = core ? rectOf(core) : null;
   const t = timing();
@@ -173,13 +184,22 @@ export const morphDialogToPill = (paper, backdrop) => {
   Object.assign(surface.style, box(from));
   document.body.appendChild(surface);
 
-  // the paper lends its body to the surface and its content leaves at once
+  // the paper lends its body to the surface and its content fades out smoothly
   paper.style.background = 'transparent';
   paper.style.boxShadow = 'none';
   Array.from(paper.children).forEach((child) =>
     anims.push(
       child.animate(
-        [{ opacity: 1 }, { opacity: 0, offset: 0.16 }, { opacity: 0 }],
+        [
+          { opacity: 1, transform: 'none' },
+          {
+            opacity: 0,
+            transform: 'scale(0.97)',
+            offset: 0.24,
+            easing: EFFECTS_EASE,
+          },
+          { opacity: 0, transform: 'scale(0.97)' },
+        ],
         lin
       )
     )
@@ -188,7 +208,8 @@ export const morphDialogToPill = (paper, backdrop) => {
   if (backdrop) {
     anims.push(
       backdrop.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: 120,
+        duration: 180,
+        easing: EFFECTS_EASE,
         fill: 'forwards',
       })
     );
@@ -206,7 +227,7 @@ export const morphDialogToPill = (paper, backdrop) => {
       }
 
       // no pill (e.g. the transfer ended meanwhile): just fade the surface
-      const to = pill
+      let to = pill
         ? rectOf(pill)
         : {
             left: from.left + from.width / 2 - 150,
@@ -214,26 +235,42 @@ export const morphDialogToPill = (paper, backdrop) => {
             width: 300,
             height: 56,
           };
-      const pillColor = pill
-        ? getComputedStyle(pill).backgroundColor
-        : paperColor;
+      const pillStyle = pill ? getComputedStyle(pill) : null;
+      const pillColor = pillStyle ? pillStyle.backgroundColor : paperColor;
+      const pillShadow = pillStyle ? pillStyle.boxShadow : paperShadow;
+      const pillTextColor = pillStyle ? pillStyle.color : '';
+
+      // Geometry rides the spatial spring; colour/shadow glide on a smooth
+      // non-overshooting effects curve so the hue never snaps or bounces.
+      const surfaceFrames = () => [box(from), box(to)];
+      const clipFrames = () => [
+        { clipPath: clipFor(from, from) },
+        { clipPath: clipFor(to, from) },
+      ];
+      const surfaceAnim = surface.animate(surfaceFrames(), t);
+      const clipAnim = paper.animate(clipFrames(), t);
 
       anims.push(
+        surfaceAnim,
         surface.animate(
           [
-            { ...box(from), backgroundColor: paperColor, opacity: 1 },
-            { ...box(to), backgroundColor: pillColor, opacity: pill ? 1 : 0 },
+            { backgroundColor: paperColor, boxShadow: paperShadow, opacity: 1 },
+            {
+              backgroundColor: pillColor,
+              boxShadow: pillShadow,
+              opacity: pill ? 1 : 0,
+            },
           ],
-          t
+          effects(t, 0.84)
         ),
-        paper.animate(
-          [{ clipPath: clipFor(from, from) }, { clipPath: clipFor(to, from) }],
-          t
-        )
+        clipAnim
       );
 
+      let heroGhost = null;
+      let pillIconGhost = null;
+      const icon = pill?.querySelector(PILL_ICON) || null;
+
       if (core && coreRect) {
-        const icon = pill?.querySelector(PILL_ICON);
         const target = icon
           ? rectOf(icon)
           : {
@@ -242,10 +279,39 @@ export const morphDialogToPill = (paper, backdrop) => {
               width: 44,
               height: 44,
             };
-        const ghost = flyCore(core, coreRect, target, t);
 
-        nodes.push(ghost.node);
-        anims.push(...ghost.anims);
+        // Cross-fade the light-blue hero into the pill's dark-ink icon while
+        // the background shifts from dark surface to primary blue.
+        heroGhost = flyClone(core, coreRect, target, t, [
+          { opacity: 1 },
+          { opacity: 1, offset: 0.14 },
+          { opacity: 0, offset: 0.48, easing: EFFECTS_EASE },
+          { opacity: 0 },
+        ]);
+
+        nodes.push(heroGhost.node);
+        anims.push(...heroGhost.anims);
+
+        if (icon) {
+          pillIconGhost = flyClone(
+            icon,
+            coreRect,
+            target,
+            t,
+            [
+              { opacity: 0 },
+              { opacity: 0, offset: 0.16 },
+              { opacity: 1, offset: 0.48, easing: EFFECTS_EASE },
+              { opacity: 1, offset: 0.58 },
+              { opacity: 0, offset: 0.7 },
+              { opacity: 0 },
+            ],
+            pillTextColor ? `color:${pillTextColor};` : ''
+          );
+
+          nodes.push(pillIconGhost.node);
+          anims.push(...pillIconGhost.anims);
+        }
       }
 
       if (pill) {
@@ -257,10 +323,16 @@ export const morphDialogToPill = (paper, backdrop) => {
           anims.push(
             child.animate(
               child.matches(PILL_ICON)
-                ? HAND_OVER
+                ? HAND_OVER_TO_PILL
                 : [
-                    { opacity: 0, transform: 'translateX(-6px)' },
-                    { opacity: 0, transform: 'translateX(-6px)', offset: 0.5 },
+                    { opacity: 0, transform: 'translateX(-4px)' },
+                    { opacity: 0, transform: 'translateX(-4px)', offset: 0.22 },
+                    {
+                      opacity: 1,
+                      transform: 'none',
+                      offset: 0.62,
+                      easing: EFFECTS_EASE,
+                    },
                     { opacity: 1, transform: 'none' },
                   ],
               lin
@@ -291,7 +363,48 @@ export const morphDialogToPill = (paper, backdrop) => {
         }
       };
 
-      anims[anims.length - 1].finished.then(done).catch(done);
+      // The pill is centered with translateX(-50%) and can shift a few pixels
+      // if its percentage or label changes mid-flight: track it every frame
+      // so the surface and flying icon land on the exact pixel with zero snap.
+      const followPill = () => {
+        if (finished || !pill || !pill.isConnected) {
+          return;
+        }
+
+        const now = rectOf(pill);
+        const moved =
+          Math.abs(now.top - to.top) +
+            Math.abs(now.left - to.left) +
+            Math.abs(now.width - to.width) +
+            Math.abs(now.height - to.height) >
+          0.25;
+
+        if (moved) {
+          to = now;
+          surfaceAnim.effect.setKeyframes(surfaceFrames());
+          clipAnim.effect.setKeyframes(clipFrames());
+        }
+
+        if (icon && icon.isConnected) {
+          const iconNow = rectOf(icon);
+
+          if (heroGhost) {
+            heroGhost.retarget(iconNow);
+          }
+
+          if (pillIconGhost) {
+            pillIconGhost.retarget(iconNow);
+          }
+        }
+
+        window.requestAnimationFrame(followPill);
+      };
+
+      if (pill) {
+        window.requestAnimationFrame(followPill);
+      }
+
+      surfaceAnim.finished.then(done).catch(done);
       setTimeout(done, t.duration + 400);
 
       return null;
@@ -311,12 +424,14 @@ export const pillSnapshot = (pill) => {
   }
 
   const icon = pill.querySelector(PILL_ICON);
+  const pillStyle = getComputedStyle(pill);
 
   return {
     container: true,
     rect: rectOf(pill),
-    color: getComputedStyle(pill).backgroundColor,
-    shadow: getComputedStyle(pill).boxShadow,
+    color: pillStyle.backgroundColor,
+    textColor: pillStyle.color,
+    shadow: pillStyle.boxShadow,
     iconRect: icon ? rectOf(icon) : null,
     copy: pill.cloneNode(true),
   };
@@ -332,28 +447,39 @@ export const morphPillToDialog = (node, origin) => {
 
   let to = rectOf(paper);
   const from = origin.rect;
-  const paperColor = getComputedStyle(paper).backgroundColor;
+  const paperStyle = getComputedStyle(paper);
+  const paperColor = paperStyle.backgroundColor;
+  const paperShadow = paperStyle.boxShadow;
   const t = timing();
   const lin = linear(t);
   const anims = [];
   // inside the dialog's container: above its backdrop, below its paper
-  const surface = makeSurface(
-    origin.shadow || getComputedStyle(paper).boxShadow
-  );
+  const surface = makeSurface(origin.shadow || paperShadow);
   const nodes = [surface];
 
   surface.style.zIndex = '0';
+  surface.style.backgroundColor = origin.color;
   node.insertBefore(surface, paper);
 
-  const surfaceFrames = () => [
-    { ...box(from), backgroundColor: origin.color },
-    { ...box(to), backgroundColor: paperColor },
-  ];
+  const surfaceFrames = () => [box(from), box(to)];
   const surfaceAnim = surface.animate(surfaceFrames(), t);
 
-  anims.push(surfaceAnim);
+  anims.push(
+    surfaceAnim,
+    surface.animate(
+      [
+        {
+          backgroundColor: origin.color,
+          boxShadow: origin.shadow || paperShadow,
+        },
+        { backgroundColor: paperColor, boxShadow: paperShadow },
+      ],
+      effects(t, 0.84)
+    )
+  );
 
-  // the old pill's content leaves at once (its icon becomes the flying shape)
+  // the old pill's content leaves cleanly while its icon cross-fades into
+  // the flying hero
   const { copy } = origin;
 
   if (copy) {
@@ -365,7 +491,11 @@ export const morphPillToDialog = (node, origin) => {
       if (!child.matches(PILL_ICON)) {
         anims.push(
           child.animate(
-            [{ opacity: 1 }, { opacity: 0, offset: 0.1 }, { opacity: 0 }],
+            [
+              { opacity: 1 },
+              { opacity: 0, offset: 0.16, easing: EFFECTS_EASE },
+              { opacity: 0 },
+            ],
             lin
           )
         );
@@ -373,7 +503,8 @@ export const morphPillToDialog = (node, origin) => {
     });
   }
 
-  // the paper's content arrives clipped to the growing surface
+  // the paper's content arrives clipped to the growing surface — starting
+  // early enough that the expanded dialog never sits empty mid-flight
   paper.style.background = 'transparent';
   paper.style.boxShadow = 'none';
   const clipFrames = () => [
@@ -386,37 +517,79 @@ export const morphPillToDialog = (node, origin) => {
   Array.from(paper.children).forEach((child) =>
     anims.push(
       child.animate(
-        [{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }],
+        [
+          { opacity: 0, transform: 'translateY(8px)' },
+          { opacity: 0, transform: 'translateY(8px)', offset: 0.18 },
+          {
+            opacity: 1,
+            transform: 'none',
+            offset: 0.58,
+            easing: EFFECTS_EASE,
+          },
+          { opacity: 1, transform: 'none' },
+        ],
         lin
       )
     )
   );
 
   const core = paper.querySelector(PAPER_CORE);
-  let ghost = null;
+  let heroGhost = null;
+  let pillIconGhost = null;
   let ghostStart = null;
 
   if (core) {
-    anims.push(core.animate(HAND_OVER, lin));
-    // one frame later the hero has drawn itself: fly a copy of it out of
-    // the pill's icon
+    anims.push(core.animate(HAND_OVER_TO_HERO, lin));
+    // one frame later the hero has drawn itself: fly both icons together and
+    // cross-fade from the pill's dark-ink icon into the light-blue hero
     window.requestAnimationFrame(() => {
+      if (finished) {
+        return;
+      }
+
       const start = origin.iconRect || {
         left: from.left + 6,
         top: from.top + 6,
         width: 44,
         height: 44,
       };
+      const target = rectOf(core);
+      const remaining = { ...t, duration: Math.max(1, t.duration - 16) };
+      const sourcePillIcon = copy?.querySelector(PILL_ICON);
 
       ghostStart = start;
-      ghost = flyCore(core, start, rectOf(core), {
-        ...t,
-        duration: Math.max(1, t.duration - 16),
-      });
 
-      nodes.push(ghost.node);
-      anims.push(...ghost.anims);
-      copy?.querySelector(PILL_ICON)?.style.setProperty('opacity', '0');
+      if (sourcePillIcon) {
+        pillIconGhost = flyClone(
+          sourcePillIcon,
+          start,
+          target,
+          remaining,
+          [
+            { opacity: 1 },
+            { opacity: 1, offset: 0.08 },
+            { opacity: 0, offset: 0.36, easing: EFFECTS_EASE },
+            { opacity: 0 },
+          ],
+          origin.textColor ? `color:${origin.textColor};` : ''
+        );
+
+        nodes.push(pillIconGhost.node);
+        anims.push(...pillIconGhost.anims);
+        sourcePillIcon.style.setProperty('opacity', '0');
+      }
+
+      heroGhost = flyClone(core, start, target, remaining, [
+        { opacity: sourcePillIcon ? 0 : 1 },
+        { opacity: sourcePillIcon ? 0 : 1, offset: 0.1 },
+        { opacity: 1, offset: 0.4, easing: EFFECTS_EASE },
+        { opacity: 1, offset: 0.56 },
+        { opacity: 0, offset: 0.68 },
+        { opacity: 0 },
+      ]);
+
+      nodes.push(heroGhost.node);
+      anims.push(...heroGhost.anims);
     });
   }
 
@@ -435,8 +608,7 @@ export const morphPillToDialog = (node, origin) => {
 
   // The dialog can still settle a few pixels after it is measured (its
   // numbers and text finish their layout): the surface, the clip and the
-  // flying shape follow its real place until they land, instead of landing
-  // where it was and jumping at the end.
+  // flying shapes follow its real place until they land.
   const follow = () => {
     if (finished) {
       return;
@@ -456,8 +628,16 @@ export const morphPillToDialog = (node, origin) => {
       clipAnim.effect.setKeyframes(clipFrames());
     }
 
-    if (ghost && core && ghostStart) {
-      ghost.retarget(rectOf(core));
+    if (core && ghostStart) {
+      const coreNow = rectOf(core);
+
+      if (heroGhost) {
+        heroGhost.retarget(coreNow);
+      }
+
+      if (pillIconGhost) {
+        pillIconGhost.retarget(coreNow);
+      }
     }
 
     window.requestAnimationFrame(follow);
