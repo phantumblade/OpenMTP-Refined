@@ -64,6 +64,7 @@ import {
   isFavoriteFolder,
   isFavoriteFoldersFull,
 } from '../../../helpers/favoriteFolders';
+import { computeNextSelection } from '../../../helpers/selectionSummary';
 import {
   DEVICES_LABEL,
   USB_HOTPLUG_MAX_ATTEMPTS,
@@ -193,11 +194,6 @@ class FileExplorer extends Component {
       ...this.initialState,
     };
 
-    this.keyedAcceleratorList = {
-      shift: false,
-      meta: false,
-    };
-
     this.selectionAnchor = {
       [DEVICE_TYPE.local]: null,
       [DEVICE_TYPE.mtp]: null,
@@ -210,8 +206,6 @@ class FileExplorer extends Component {
 
     this.tableSortCache = null;
     this.nodeIndexCache = null;
-    this._boundAcceleratorKeyDown = this._handleAccelerator.bind(this, true);
-    this._boundAcceleratorKeyUp = this._handleAccelerator.bind(this, false);
     this._boundMouseNavigation = this._handleMouseNavigation.bind(this);
 
     this.navigationHistory = {
@@ -343,15 +337,11 @@ class FileExplorer extends Component {
   };
 
   registerAccelerators = () => {
-    document.addEventListener('keydown', this._boundAcceleratorKeyDown);
-    document.addEventListener('keyup', this._boundAcceleratorKeyUp);
     window.addEventListener('mouseup', this._boundMouseNavigation);
     window.addEventListener('auxclick', this._boundMouseNavigation);
   };
 
   deregisterAccelerators = () => {
-    document.removeEventListener('keydown', this._boundAcceleratorKeyDown);
-    document.removeEventListener('keyup', this._boundAcceleratorKeyUp);
     window.removeEventListener('mouseup', this._boundMouseNavigation);
     window.removeEventListener('auxclick', this._boundMouseNavigation);
   };
@@ -665,35 +655,13 @@ class FileExplorer extends Component {
     }
   };
 
-  _handleAccelerator = (pressed, event) => {
-    if (undefinedOrNull(event)) {
-      return;
-    }
-
-    switch (event.key) {
-      case 'Shift':
-      case 'shift':
-        this.keyedAcceleratorList = {
-          ...this.keyedAcceleratorList,
-          shift: pressed,
-        };
-        break;
-      case 'Meta':
-      case 'meta':
-        this.keyedAcceleratorList = {
-          ...this.keyedAcceleratorList,
-          meta: pressed,
-        };
-        break;
-      default:
-        break;
-    }
-  };
-
   _handleListDirectory({ ...args }, isHistoryNavigation = false) {
     const { actionCreateListDirectory, hideHiddenFiles, currentBrowsePath } =
       this.props;
     const { path, deviceType } = args;
+
+    this.selectionAnchor[deviceType] = null;
+    this.selectionCursor[deviceType] = null;
 
     const currentPath = currentBrowsePath[deviceType];
 
@@ -1098,7 +1066,7 @@ class FileExplorer extends Component {
     });
   };
 
-  // M3 menu groups: edit, clipboard, location (with macOS shortcuts)
+  // M3 menu groups: edit, clipboard, location, delete (with macOS shortcuts)
   contextMenuGroups = (items) => {
     const meta = {
       rename: { icon: 'edit', shortcut: '⌘D', group: 0 },
@@ -1108,8 +1076,9 @@ class FileExplorer extends Component {
       paste: { icon: 'content_paste', shortcut: '⌘V', group: 1 },
       showInEnclosingFolder: { icon: 'folder_open', group: 2 },
       favorite: { icon: 'star', group: 2 },
+      delete: { icon: 'delete', shortcut: '⌫', group: 3 },
     };
-    const groups = [[], [], []];
+    const groups = [[], [], [], []];
 
     items.forEach((item) => {
       const info = meta[item.id] || { group: 2 };
@@ -1327,6 +1296,23 @@ class FileExplorer extends Component {
           break;
         }
 
+        case 'delete':
+          contextMenuActiveList.push({
+            id: a,
+            label: translate(appLanguage, item.label),
+            enabled: queue.selected.length > 0 || Boolean(rowData?.path),
+            data: rowData,
+            click: () => {
+              this._handleContextMenuListActions({
+                [a]: {
+                  ...item,
+                  data: rowData,
+                },
+              });
+            },
+          });
+          break;
+
         default:
           break;
       }
@@ -1360,6 +1346,7 @@ class FileExplorer extends Component {
       directoryLists,
       actionCreateCopy,
       actionCreateSetFavoriteFolder,
+      actionCreateTableClick,
     } = this.props;
     const deviceTypeUpperCase = deviceType.toUpperCase();
 
@@ -1439,6 +1426,29 @@ class FileExplorer extends Component {
           });
 
           break;
+
+        case 'delete': {
+          const currentSelected = directoryLists[deviceType].queue.selected;
+          const clickedPath = item.data?.path;
+
+          if (
+            clickedPath &&
+            (currentSelected.length < 1 ||
+              !currentSelected.includes(clickedPath))
+          ) {
+            actionCreateTableClick({ selected: [clickedPath] }, deviceType);
+          }
+
+          this.mainWindowRendererProcess.webContents.send(
+            'fileExplorerToolbarActionCommunication',
+            {
+              type: 'delete',
+              deviceType,
+            }
+          );
+
+          break;
+        }
 
         case 'cancel':
           break;
@@ -2564,7 +2574,40 @@ class FileExplorer extends Component {
       isChecked = event.target.checked;
     }
 
+    if (isChecked && selected.length > 0) {
+      // eslint-disable-next-line prefer-destructuring
+      this.selectionAnchor[deviceType] = selected[0];
+      this.selectionCursor[deviceType] = selected[selected.length - 1];
+    } else {
+      this.selectionAnchor[deviceType] = null;
+      this.selectionCursor[deviceType] = null;
+    }
+
     actionCreateSelectAllClick({ selected }, isChecked, deviceType);
+  };
+
+  getVisualOrderedPaths = ({ nodes, order, orderBy }) => {
+    const tableSorted = this.tableSort({ nodes, order, orderBy });
+
+    if (orderBy !== 'extension') {
+      return tableSorted.map((item) => item.path);
+    }
+
+    const groupsMap = new Map();
+
+    tableSorted.forEach((item) => {
+      const cat = getFileCategory(item);
+
+      if (!groupsMap.has(cat.id)) {
+        groupsMap.set(cat.id, { order: cat.order, paths: [] });
+      }
+
+      groupsMap.get(cat.id).paths.push(item.path);
+    });
+
+    return Array.from(groupsMap.values())
+      .sort((a, b) => a.order - b.order)
+      .flatMap((group) => group.paths);
   };
 
   _handleTableClick = (
@@ -2575,6 +2618,15 @@ class FileExplorer extends Component {
     interactionNodes = null
   ) => {
     if (undefinedOrNull(path)) {
+      return null;
+    }
+
+    if (
+      event &&
+      typeof event.button === 'number' &&
+      event.button !== 0 &&
+      selectionIntent !== 'replace'
+    ) {
       return null;
     }
 
@@ -2597,57 +2649,29 @@ class FileExplorer extends Component {
       return null;
     }
 
-    const selectedIndex = selected.indexOf(path);
-    let newSelected = [];
-    const isRangeSelection = event?.shiftKey || this.keyedAcceleratorList.shift;
-    const isToggleSelection =
-      multiSelectMode[deviceType] ||
-      selectionIntent === 'toggle' ||
-      event?.metaKey ||
-      event?.ctrlKey ||
-      this.keyedAcceleratorList.meta;
+    const isRangeEvent =
+      Boolean(event?.shiftKey) && selectionIntent !== 'toggle';
+    const orderedPaths = isRangeEvent
+      ? this.getVisualOrderedPaths({ nodes, order, orderBy })
+      : [];
 
-    if (isRangeSelection && selectionIntent !== 'toggle') {
-      const tableSorted = this.tableSort({ nodes, order, orderBy });
-      const anchor =
-        this.selectionAnchor[deviceType] ??
-        selected[selected.length - 1] ??
-        path;
-      const anchorIndex = this.tableSortCache.indexByPath.get(anchor) ?? -1;
-      const pathIndex = this.tableSortCache.indexByPath.get(path) ?? -1;
+    const next = computeNextSelection({
+      path,
+      selected,
+      orderedPaths,
+      anchor: this.selectionAnchor[deviceType],
+      selectionIntent,
+      multiSelectMode: multiSelectMode[deviceType],
+      shiftKey: Boolean(event?.shiftKey),
+      metaKey: Boolean(event?.metaKey),
+      ctrlKey: Boolean(event?.ctrlKey),
+      isMac: process.platform === 'darwin',
+    });
 
-      if (anchorIndex > -1 && pathIndex > -1) {
-        const rangeStart = Math.min(anchorIndex, pathIndex);
-        const rangeEnd = Math.max(anchorIndex, pathIndex);
+    this.selectionAnchor[deviceType] = next.anchor;
+    this.selectionCursor[deviceType] = next.cursor;
 
-        newSelected = tableSorted
-          .slice(rangeStart, rangeEnd + 1)
-          .map((item) => item.path);
-      } else {
-        newSelected = [path];
-      }
-
-      this.selectionCursor[deviceType] = path;
-    } else if (selectionIntent === 'replace' || !isToggleSelection) {
-      newSelected = [path];
-      this.selectionAnchor[deviceType] = path;
-      this.selectionCursor[deviceType] = path;
-    } else if (selectedIndex === -1) {
-      newSelected = [...selected, path];
-      this.selectionAnchor[deviceType] = path;
-      this.selectionCursor[deviceType] = path;
-    } else {
-      newSelected = selected.filter((selectedPath) => selectedPath !== path);
-      this.selectionCursor[deviceType] =
-        newSelected[newSelected.length - 1] ?? null;
-
-      if (this.selectionAnchor[deviceType] === path) {
-        this.selectionAnchor[deviceType] =
-          newSelected[newSelected.length - 1] ?? null;
-      }
-    }
-
-    actionCreateTableClick({ selected: newSelected }, deviceType);
+    actionCreateTableClick({ selected: next.selected }, deviceType);
   };
 
   _handleTableDoubleClick = (item, deviceType) => {

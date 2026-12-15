@@ -380,6 +380,48 @@ class FileExplorerBodyRender extends PureComponent {
     );
   };
 
+  handleEmptyAreaClick = (event) => {
+    const { deviceType, directoryLists, onSelectAllClick } = this.props;
+
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey
+    ) {
+      return;
+    }
+
+    if (
+      event.target?.closest?.(
+        '[data-file-explorer-item="true"], [data-file-explorer-row="true"], [role="button"], button, input, a, thead'
+      )
+    ) {
+      return;
+    }
+
+    if (directoryLists[deviceType]?.queue?.selected?.length > 0) {
+      onSelectAllClick(deviceType, { target: { checked: false } }, []);
+    }
+  };
+
+  handleTableKeyDown = (event) => {
+    if (event.key !== 'Escape') {
+      return;
+    }
+
+    if (event.target?.matches?.('input, textarea, [contenteditable="true"]')) {
+      return;
+    }
+
+    const { deviceType, directoryLists, onSelectAllClick } = this.props;
+
+    if (directoryLists[deviceType]?.queue?.selected?.length > 0) {
+      event.preventDefault();
+      onSelectAllClick(deviceType, { target: { checked: false } }, []);
+    }
+  };
+
   isExternalFileDragged = (event) => {
     const dt = event.dataTransfer;
 
@@ -535,6 +577,8 @@ class FileExplorerBodyRender extends PureComponent {
           className={classNames(styles.tableWrapper, {
             [`onHoverDropZone`]: onHoverDropZoneActivate(deviceType),
           })}
+          onClick={this.handleEmptyAreaClick}
+          onKeyDown={this.handleTableKeyDown}
           onContextMenu={(event) =>
             onContextMenuClick(event, {}, { ...this.tableData() }, _eventTarget)
           }

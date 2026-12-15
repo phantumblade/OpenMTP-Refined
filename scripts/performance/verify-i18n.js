@@ -12,6 +12,7 @@ const SAME_IN_ITALIAN = new Set([
   'Privacy',
   'Repository',
   'Standard',
+  'file',
 ]);
 
 const sourceFiles = (dir) =>

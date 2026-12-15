@@ -1,4 +1,4 @@
-import { m3Type } from '../../../styles/m3/tokens';
+import { m3Type, m3Shape, m3Motion } from '../../../styles/m3/tokens';
 import { connectedButtonGroup } from '../../../styles/m3/connectedButtonGroup';
 import { progressiveBlur } from '../../../styles/m3/progressiveBlur';
 
@@ -29,18 +29,107 @@ export const styles = (theme) => {
       minHeight: 56,
       padding: '0 16px',
     },
-    // the caption gives way first when the pane is narrow (e.g. Italian at
-    // the minimum window width), so the sort buttons are never cut off
+    // Both panes share the window equally. Keep the row height fixed so a
+    // changing selection doesn't move the grid under the pointer.
     caption: {
       ...m3Type.labelLarge,
-      flexShrink: 1,
-      minWidth: 0,
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
       color: m3.onSurfaceVariant,
       whiteSpace: 'nowrap',
+      '@media (max-width: 1080px)': { display: 'none' },
     },
     ...connectedButtonGroup(m3),
+    sortLabel: {},
+    sortIcon: { display: 'none' },
+    summary: {
+      display: 'inline-flex',
+      marginLeft: 'auto',
+      gap: 2,
+      whiteSpace: 'nowrap',
+      fontVariantNumeric: 'tabular-nums',
+    },
+    srOnly: {
+      position: 'absolute',
+      width: 1,
+      height: 1,
+      overflow: 'hidden',
+      clipPath: 'inset(50%)',
+    },
+    chip: {
+      ...m3Type.labelLargeEmphasized,
+      display: 'inline-flex',
+      alignItems: 'center',
+      height: 34,
+      gap: 5,
+      padding: '0 12px',
+      borderRadius: m3Shape.small,
+      transition: `border-radius ${m3Motion.fastSpatial}, background-color ${m3Motion.defaultEffects}, color ${m3Motion.defaultEffects}`,
+      '&:nth-child(2)': {
+        borderTopLeftRadius: 'var(--selection-radius)',
+        borderBottomLeftRadius: 'var(--selection-radius)',
+      },
+      '&:last-child': {
+        borderTopRightRadius: 'var(--selection-radius)',
+        borderBottomRightRadius: 'var(--selection-radius)',
+      },
+      '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+    },
+    quiet: {
+      '--selection-radius': `${m3Shape.largeIncreased}px`,
+      backgroundColor: m3.secondaryContainer,
+      color: m3.onSecondaryContainer,
+    },
+    active: {
+      '--selection-radius': `${m3Shape.large}px`,
+      backgroundColor: m3.primaryContainer,
+      color: m3.onPrimaryContainer,
+    },
+    warm: {
+      '--selection-radius': `${m3Shape.medium}px`,
+      backgroundColor: m3.tertiaryContainer,
+      color: m3.onTertiaryContainer,
+    },
+    hot: {
+      '--selection-radius': `${m3Shape.small}px`,
+      backgroundColor: m3.tertiary,
+      color: m3.onTertiary,
+    },
+    sizeIcon: {},
+    unit: { fontWeight: 500 },
+    hasSelection: {
+      '@media (max-width: 1660px)': {
+        '& $caption': { display: 'none' },
+      },
+      '@media (max-width: 1460px)': {
+        gap: 6,
+        padding: '0 8px',
+        '& $chip': { padding: '0 8px' },
+        '& $unit, & $sizeIcon': { display: 'none' },
+      },
+      '@media (max-width: 1280px)': {
+        '& $sortLabel': { display: 'none' },
+        '& $sortIcon': { display: 'inline-flex' },
+      },
+    },
+    '@media (max-width: 1000px)': {
+      bar: { gap: 4, padding: '0 6px' },
+      hasSelection: {
+        '& $chip': {
+          ...m3Type.labelMedium,
+          fontWeight: 700,
+          padding: '0 6px',
+          gap: 2,
+        },
+        '& $group $button': { padding: '0 7px' },
+      },
+    },
+    '@media (max-width: 850px)': {
+      sortLabel: { display: 'none' },
+      sortIcon: { display: 'inline-flex' },
+      bar: {
+        '& $group $button': { padding: '0 5px' },
+        '& $arrowShown': { marginLeft: 0 },
+      },
+    },
     arrow: {
       display: 'inline-flex',
       justifyContent: 'flex-end',

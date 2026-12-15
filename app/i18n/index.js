@@ -2,6 +2,11 @@ import { APP_LANGUAGE_TYPE, DEVICE_TYPE } from '../enums';
 
 const italian = {
   'Sort by': 'Ordina per',
+  'Selection: {items}. {size}': 'Selezione: {items}. {size}',
+  'Size unavailable': 'Dimensione non disponibile',
+  'At least {size}': 'Almeno {size}',
+  'Folder contents and unknown sizes are excluded.':
+    'Sono esclusi il contenuto delle cartelle e i file di dimensione sconosciuta.',
   '{field}, {direction}. Click to reverse':
     '{field}, {direction}. Clic per invertire',
   ascending: 'crescente',
@@ -908,6 +913,27 @@ const italian = {
   'The copy waits for your choice: if you continue, files are replaced and folders merged.':
     'La copia aspetta la tua scelta: se continui, i file vengono sostituiti e le cartelle unite.',
   'Delete permanently?': 'Eliminare definitivamente?',
+  'Move to Trash': 'Sposta nel Cestino',
+  'Move to Trash?': 'Spostare nel Cestino?',
+  'The selected items will be moved to the Trash.':
+    'Gli elementi selezionati verranno spostati nel Cestino.',
+  'See your selection at a glance': 'La selezione a colpo d’occhio',
+  'While you pick files, two chips next to Sort by show how many items are selected and their total size, changing colour and shape as the copy gets heavier. Click empty space or press Esc to clear.':
+    'Mentre scegli i file, due targhette accanto a Ordina per mostrano quanti elementi hai selezionato e il peso complessivo, cambiando colore e forma man mano che la copia diventa più pesante. Fai clic nello spazio vuoto o premi Esc per deselezionare.',
+  'Move to Trash from the context menu':
+    'Sposta nel Cestino dal menu contestuale',
+  'Right-click now lets you move Mac files straight to the Trash (and delete items on the phone).':
+    'Dal tasto destro ora puoi spostare i file del Mac direttamente nel Cestino (ed eliminare elementi sul telefono).',
+  'OpenDyslexic (dyslexia-friendly)':
+    'OpenDyslexic (alta leggibilità dislessia)',
+  'High contrast': 'Alto contrasto',
+  'Boosts text and control contrast to Material 3 AAA levels. Also follows macOS Increase Contrast.':
+    'Aumenta il contrasto di testi e controlli ai livelli Material 3 AAA. Segue anche “Aumenta contrasto” di macOS.',
+  'Accessibility: OpenDyslexic and High contrast':
+    'Accessibilità: OpenDyslexic e Alto contrasto',
+  'OpenDyslexic & High contrast': 'OpenDyslexic e Alto contrasto',
+  'OpenDyslexic is now bundled offline in Settings → Interface font, alongside a dedicated High contrast toggle for Material 3 AAA legibility.':
+    'OpenDyslexic è ora incluso offline in Impostazioni → Carattere dell’interfaccia, insieme all’interruttore dedicato Alto contrasto per la leggibilità Material 3 AAA.',
   'The selected items will be deleted from the phone. You can’t undo this.':
     'Gli elementi selezionati verranno eliminati dal telefono. Non si può annullare.',
   'The selected items will be deleted from this Mac without going to the Trash. You can’t undo this.':

@@ -7,10 +7,18 @@ Version 4.0.0 is the first release of the fork with its own version number.
 
 ## Unreleased
 
-## 4.1.9 — 2026-12-13
+## 4.1.9 — 2026-12-15
 
 ### Added
 
+- Selection summary chips next to "Sort by" showing selected item count and
+  total size, with independent Material 3 colour and shape heat steps.
+- "Move to Trash" in the Mac context menu (using macOS Trash via
+  `shell.trashItem` instead of permanent deletion) and "Delete" in the phone
+  context menu.
+- Accessibility: bundled OpenDyslexic (Regular + Bold, SIL OFL) offline in
+  Settings → Interface font, and added an explicit High contrast toggle
+  (Material 3 AAA 7:1 tokens, in addition to following macOS Increase Contrast).
 - Allo, a friendly variable typeface by Josh Puckett (SIL Open Font
   License), as a third choice in Settings → Font, set at its own "Friendly"
   roundness. Bundled with the app, so it works offline and looks the same
@@ -23,6 +31,12 @@ Version 4.0.0 is the first release of the fork with its own version number.
 
 ### Fixed
 
+- Finder-accurate file selection on Mac and phone: removed sticky Shift/Cmd
+  listeners, added Cmd+Shift range extension, click-empty-space and Esc to
+  clear selection, and visual-order range selection when grouped by type.
+- Smoother transfer dialog-to-pill container morphing with separate
+  non-overshooting colour transitions, dual-icon cross-fade, and continuous
+  pill position tracking.
 - Keep the previous Mac file until its replacement has been fully written
   and its size checked. Report incomplete USB writes and read failures.
 - Check the local source before replacing a phone file, distinguish missing

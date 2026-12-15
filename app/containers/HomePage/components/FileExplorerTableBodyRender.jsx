@@ -8,8 +8,11 @@ import FileExplorerTableBodyGridWrapperRender from './FileExplorerTableBodyGridW
 import FileExplorerTableBodyListWrapperRender from './FileExplorerTableBodyListWrapperRender';
 import { styles } from '../styles/FileExplorerTableBodyRender';
 import { DEVICE_TYPE, FILE_EXPLORER_VIEW_TYPE } from '../../../enums';
+import { createSelectionSummary } from '../../../helpers/selectionSummary';
 
 class FileExplorerTableBodyRender extends PureComponent {
+  selectionSummary = createSelectionSummary();
+
   ListingSwitcher = (type = FILE_EXPLORER_VIEW_TYPE.grid) => {
     const { deviceType, directoryLists, tableSort } = this.props;
     const { nodes, order, orderBy } = directoryLists[deviceType];
@@ -79,7 +82,7 @@ class FileExplorerTableBodyRender extends PureComponent {
     return (
       <Table className={styles.table}>
         <FileExplorerTableHeadRender
-          numSelected={selected.length}
+          selection={this.selectionSummary(nodes, selected)}
           order={order}
           orderBy={orderBy}
           onSelectAllClick={onSelectAllClick.bind(this, deviceType)}

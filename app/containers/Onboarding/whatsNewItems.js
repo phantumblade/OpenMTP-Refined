@@ -56,6 +56,33 @@ export const WHATS_NEW_ITEMS = [
   },
   {
     since: '4.1.9',
+    weight: 48,
+    icon: 'checklist',
+    title: 'See your selection at a glance',
+    chip: 'See your selection at a glance',
+    description:
+      'While you pick files, two chips next to Sort by show how many items are selected and their total size, changing colour and shape as the copy gets heavier. Click empty space or press Esc to clear.',
+  },
+  {
+    since: '4.1.9',
+    weight: 46,
+    icon: 'accessibility_new',
+    title: 'Accessibility: OpenDyslexic and High contrast',
+    chip: 'OpenDyslexic & High contrast',
+    description:
+      'OpenDyslexic is now bundled offline in Settings → Interface font, alongside a dedicated High contrast toggle for Material 3 AAA legibility.',
+  },
+  {
+    since: '4.1.9',
+    weight: 42,
+    icon: 'delete',
+    title: 'Move to Trash from the context menu',
+    chip: 'Move to Trash from the context menu',
+    description:
+      'Right-click now lets you move Mac files straight to the Trash (and delete items on the phone).',
+  },
+  {
+    since: '4.1.9',
     weight: 25,
     icon: 'match_case',
     title: 'A new typeface: Allo',

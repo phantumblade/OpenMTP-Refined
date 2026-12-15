@@ -232,6 +232,11 @@ export const initialState = {
         label: 'Add to Favorites',
         data: {},
       },
+      delete: {
+        enabled: true,
+        label: 'Move to Trash',
+        data: {},
+      },
     },
     [DEVICE_TYPE.mtp]: {
       rename: {
@@ -257,6 +262,11 @@ export const initialState = {
       newFolder: {
         enabled: true,
         label: 'New Folder',
+        data: {},
+      },
+      delete: {
+        enabled: true,
+        label: 'Delete',
         data: {},
       },
     },

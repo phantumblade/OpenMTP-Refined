@@ -411,6 +411,7 @@ class FileExplorerTableBodyGridRender extends PureComponent {
         ref={(element) => {
           this.itemWrapper = element;
         }}
+        data-file-explorer-item="true"
         draggable="true"
         role="option"
         aria-selected={isSelected}

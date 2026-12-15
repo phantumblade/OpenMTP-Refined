@@ -1,5 +1,6 @@
 import path from 'path';
 import { promisify } from 'node:util';
+import { shell } from 'electron';
 import junk from 'junk';
 import rimraf from 'rimraf';
 import mkdirp from 'mkdirp';
@@ -83,8 +84,14 @@ export class FileExplorerLocalDataSource {
    * description - Delete file helper
    *
    */
-  _delete = (file) => {
+  _delete = async (file) => {
     try {
+      if (typeof shell?.trashItem === 'function') {
+        await shell.trashItem(path.resolve(file));
+
+        return { data: null, stderr: null, error: null };
+      }
+
       return new Promise((resolve) => {
         rimraf(file, {}, (error) => {
           resolve({

@@ -329,17 +329,21 @@ export default class ToolbarAreaPane extends PureComponent {
         <ConfirmDialog
           fullWidthDialog
           maxWidthDialog="xs"
-          titleText={t('Delete permanently?')}
+          titleText={
+            deviceType === DEVICE_TYPE.mtp
+              ? t('Delete permanently?')
+              : t('Move to Trash?')
+          }
           bodyText={
             deviceType === DEVICE_TYPE.mtp
               ? t(
                   'The selected items will be deleted from the phone. You can’t undo this.'
                 )
-              : t(
-                  'The selected items will be deleted from this Mac without going to the Trash. You can’t undo this.'
-                )
+              : t('The selected items will be moved to the Trash.')
           }
-          btnPositiveText={t('Delete')}
+          btnPositiveText={
+            deviceType === DEVICE_TYPE.mtp ? t('Delete') : t('Move to Trash')
+          }
           btnNegativeText={t('Cancel')}
           trigger={toggleDeleteConfirmDialog}
           onClickHandler={onDeleteConfirmDialog}
