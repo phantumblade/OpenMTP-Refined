@@ -416,7 +416,8 @@ class ToolbarAreaPane extends PureComponent {
       toggleMtpModeSelectionDialog,
     } = this.state;
 
-    const { isLoaded: isLoadedDirectoryLists } = directoryLists[deviceType];
+    const { isLoaded, loading } = directoryLists[deviceType];
+    const isLoadedDirectoryLists = isLoaded && !loading;
 
     return (
       <Fragment>

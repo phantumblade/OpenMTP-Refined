@@ -95,6 +95,7 @@ extern void FileExists(char* fileExistsInputJson, on_cb_result_t* onDonePtr);
 extern void DeleteFile(char* deleteFileInputJson, on_cb_result_t* onDonePtr);
 extern void RenameFile(char* renameFileInputJson, on_cb_result_t* onDonePtr);
 extern void Walk(char* walkInputJson, on_cb_result_t* onDonePtr);
+extern void ListFolder(char* listFolderInputJson, on_cb_result_t* onUpdatePtr, on_cb_result_t* onDonePtr);
 extern void UploadFiles(char* uploadFilesInputJson, on_cb_result_t* onPreprocessPtr, on_cb_result_t* onProgressPtr, on_cb_result_t* onDonePtr);
 extern void DownloadFiles(char* downloadFilesInputJson, on_cb_result_t* onPreprocessPtr, on_cb_result_t* onProgressPtr, on_cb_result_t* onDonePtr);
 extern void CancelTransfer(void);

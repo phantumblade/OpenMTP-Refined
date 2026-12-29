@@ -379,6 +379,11 @@ const italian = {
   'Keep the phone unlocked. This can take a few seconds.':
     'Tieni il telefono sbloccato: può richiedere qualche secondo.',
   'Loading…': 'Caricamento…',
+  'of {total}': 'di {total}',
+  'The folder is still loading: select everything when all its files are here.':
+    'La cartella si sta ancora caricando: seleziona tutto quando ci sono tutti i file.',
+  'The phone is busy with a copy: its folders open again when it ends.':
+    'Il telefono sta copiando: potrai aprire le sue cartelle appena finisce.',
   'Connect your phone via USB and select File Transfer (MTP) mode.':
     'Collega il telefono con un cavo USB e scegli la modalità Trasferimento file (MTP).',
   'Data-capable USB Cable': 'Cavo USB per i dati',

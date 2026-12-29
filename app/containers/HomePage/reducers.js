@@ -392,6 +392,29 @@ export default function Home(state = initialState, action) {
             ...state.directoryLists[deviceType],
             nodes: [...payload.nodes],
             isLoaded: payload.isLoaded,
+            // { read, total } while the folder is still being read
+            loading: payload.loading ?? null,
+          },
+        },
+      };
+
+    // a folder opened before its files are known (or back to the previous
+    // one, when it can't be read): everything changes in one go
+    case actionTypes.ENTER_DIRECTORY:
+      return {
+        ...state,
+        currentBrowsePath: {
+          ...state.currentBrowsePath,
+          [deviceType]: payload.path,
+        },
+        directoryLists: {
+          ...state.directoryLists,
+          [deviceType]: {
+            ...state.directoryLists[deviceType],
+            nodes: payload.nodes,
+            isLoaded: true,
+            loading: payload.loading,
+            queue: { selected: payload.selected },
           },
         },
       };

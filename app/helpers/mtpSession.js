@@ -28,6 +28,7 @@ export function createDisconnectedMtpState(
         ...state.directoryLists[deviceType],
         nodes: [],
         isLoaded: true,
+        loading: null,
         queue: { selected: [] },
       },
     },

@@ -296,15 +296,19 @@ class FileExplorerTableFooterRender extends PureComponent {
       countedNodes,
       kindFilter,
       onKindFilterChange,
+      loading,
       appLanguage,
     } = this.props;
-    const t = (key) => translate(appLanguage, key);
+    const t = (key, values) => translate(appLanguage, key, values);
     const counts = countFileKinds(countedNodes);
     const buttons = [
       {
         kind: FILE_KIND_FILTER.all,
         icon: 'apps',
-        label: t('all'),
+        // while the folder is still being read: "320 of 4500"
+        label: loading?.total
+          ? t('of {total}', { total: loading.total })
+          : t('all'),
         tooltip: t('Show folders and files'),
       },
       {

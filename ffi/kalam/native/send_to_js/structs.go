@@ -134,6 +134,28 @@ type WalkResult struct {
 	Data      []FileInfo `json:"data"`
 }
 
+// part of a folder, while it is being read
+type FolderUpdate struct {
+	// true: [Files] replaces what was sent before; false: it adds to it
+	Reset bool       `json:"reset"`
+	Files []FileInfo `json:"files"`
+	// objects of the folder read so far, out of [Total]
+	Read  int `json:"read"`
+	Total int `json:"total"`
+}
+
+type FolderUpdateResult struct {
+	ErrorType ErrorType    `json:"errorType"`
+	Error     string       `json:"error"`
+	Data      FolderUpdate `json:"data"`
+}
+
+type FolderDoneResult struct {
+	ErrorType ErrorType `json:"errorType"`
+	Error     string    `json:"error"`
+	Data      bool      `json:"data"`
+}
+
 type UploadFilesPreprocessResult struct {
 	ErrorType ErrorType              `json:"errorType"`
 	Error     string                 `json:"error"`

@@ -307,7 +307,8 @@ export const styles = (theme) => {
     loadingBarSlot: {
       position: 'relative',
       height: 0,
-      zIndex: 2,
+      // above the search bar right below it (30), which used to cover it
+      zIndex: 31,
     },
     loadingBar: {
       position: 'absolute',

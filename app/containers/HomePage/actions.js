@@ -18,6 +18,7 @@ import { MTP_ERROR } from '../../enums/mtpError';
 import { DEVICES_DEFAULT_PATH } from '../../constants';
 import { analyticsService } from '../../services/analytics';
 import { isTransferPhaseActive } from '../../helpers/fileTransfer';
+import { folderLoading, readPhoneFolder } from '../../helpers/folderListing';
 import { logTransferEvent } from '../../helpers/fileTransferLogger';
 import { settingsStorage } from '../../helpers/storageHelper';
 import {
@@ -34,6 +35,8 @@ const listDirectoryRequestVersion = {
   [DEVICE_TYPE.mtp]: 0,
 };
 let mtpSessionVersion = 0;
+// the phone folder on screen: "storage id:path"
+let shownPhoneFolder = null;
 
 function shouldDeferMtpOperation(getState, deviceType, operation) {
   if (deviceType !== DEVICE_TYPE.mtp) {
@@ -66,6 +69,7 @@ const actionTypesList = [
   'SET_SELECTED_DIR_LISTS',
   'SET_MULTI_SELECT_MODE',
   'LIST_DIRECTORY',
+  'ENTER_DIRECTORY',
   'SET_MTP_ERRORS',
   'SET_MTP_STATUS',
   'CHANGE_MTP_STORAGE',
@@ -156,6 +160,7 @@ export function setCurrentBrowsePath(path, deviceType) {
 export function resetMtpSession({ errorMessage = null } = {}) {
   mtpSessionVersion += 1;
   listDirectoryRequestVersion[DEVICE_TYPE.mtp] += 1;
+  shownPhoneFolder = null;
 
   return {
     type: actionTypes.RESET_MTP_SESSION,
@@ -166,14 +171,26 @@ export function resetMtpSession({ errorMessage = null } = {}) {
   };
 }
 
-function actionListDirectory(data, deviceType, _) {
+function actionListDirectory(data, deviceType, loading = null) {
   return {
     type: actionTypes.LIST_DIRECTORY,
     deviceType,
     payload: {
       nodes: data ?? [],
       isLoaded: true,
+      loading,
     },
+  };
+}
+
+function actionEnterDirectory(
+  { path, nodes = [], selected = [], loading = null },
+  deviceType
+) {
+  return {
+    type: actionTypes.ENTER_DIRECTORY,
+    deviceType,
+    payload: { path, nodes, selected, loading },
   };
 }
 
@@ -901,13 +918,39 @@ export function churnLocalBuffer({
 }
 
 export function listDirectory(
-  { filePath, ignoreHidden, onError, onSuccess, skipAccessCheck = false },
+  {
+    filePath,
+    ignoreHidden,
+    onError,
+    onSuccess,
+    skipAccessCheck = false,
+    verify = false,
+  },
   deviceType,
   getState
 ) {
   checkIf(filePath, 'string');
   checkIf(ignoreHidden, 'boolean');
   checkIf(getState, 'function');
+
+  // before anything else: a request that isn't made must not end the reading
+  // of the folder on screen
+  if (shouldDeferMtpOperation(getState, deviceType, 'listDirectory')) {
+    return (dispatch) => {
+      if (filePath !== getState().Home.currentBrowsePath[deviceType]) {
+        dispatch(
+          throwAlert({
+            message:
+              'The phone is busy with a copy: its folders open again when it ends.',
+            variant: 'info',
+            autoHideDuration: 6000,
+          })
+        );
+      }
+
+      return null;
+    };
+  }
 
   const { mtpMode } = getState().Settings;
   const requestVersion = listDirectoryRequestVersion[deviceType] + 1;
@@ -1001,7 +1044,7 @@ export function listDirectory(
             );
           }
 
-          dispatch(actionListDirectory(localData, deviceType), getState);
+          dispatch(actionListDirectory(localData, deviceType));
           dispatch(setCurrentBrowsePath(filePath, deviceType));
           dispatch(actionSetSelectedDirLists({ selected: [] }, deviceType));
 
@@ -1012,29 +1055,84 @@ export function listDirectory(
 
       case DEVICE_TYPE.mtp:
         return async (dispatch) => {
-          if (shouldDeferMtpOperation(getState, deviceType, 'listDirectory')) {
-            return null;
-          }
-
           const storageId = getSelectedStorageIdFromState(getState().Home);
 
           if (undefinedOrNull(storageId)) {
             return;
           }
 
-          const { error, stderr, data } =
-            await fileExplorerController.listFiles({
-              deviceType,
-              filePath,
-              ignoreHidden,
-              storageId,
-            });
+          const { currentBrowsePath, directoryLists } = getState().Home;
+          const previousFolder = shownPhoneFolder;
+          const previousPath = currentBrowsePath[deviceType];
+          const previousList = directoryLists[deviceType];
+          const folderKey = `${storageId}:${filePath}`;
+          const isOnScreen = folderKey === shownPhoneFolder;
+          // a folder already on screen stays as it is until the new listing
+          // is ready; another one opens right away and fills up
+          const isQuiet = isOnScreen && !previousList.loading;
 
-          if (requestVersion !== listDirectoryRequestVersion[deviceType]) {
+          if (!isOnScreen) {
+            shownPhoneFolder = folderKey;
+            dispatch(
+              actionEnterDirectory(
+                { path: filePath, loading: { read: 0, total: 0 } },
+                deviceType
+              )
+            );
+          }
+
+          const result = await readPhoneFolder({
+            list: (onUpdate) =>
+              fileExplorerController.listPhoneFolder({
+                filePath,
+                ignoreHidden,
+                storageId,
+                verify,
+                onUpdate,
+              }),
+            isCurrent: () => !isCancelled(),
+            isPhoneBusy: () =>
+              isTransferPhaseActive(
+                getState().Home.fileTransfer.progress?.phase
+              ),
+            onUpdate: ({ nodes, reset, read, total }) => {
+              if (isQuiet) {
+                return;
+              }
+
+              dispatch(
+                actionListDirectory(
+                  nodes,
+                  deviceType,
+                  folderLoading({ read, total })
+                )
+              );
+
+              const { selected } =
+                getState().Home.directoryLists[deviceType].queue;
+
+              // something may be gone from the phone meanwhile
+              if (reset && selected.length > 0) {
+                const paths = new Set(nodes.map(({ path }) => path));
+
+                dispatch(
+                  actionSetSelectedDirLists(
+                    { selected: selected.filter((path) => paths.has(path)) },
+                    deviceType
+                  )
+                );
+              }
+            },
+          });
+
+          // another folder was opened meanwhile
+          if (!result) {
             return;
           }
 
-          dispatch(
+          const { error, stderr, data } = result;
+
+          await dispatch(
             churnMtpBuffer({
               deviceType,
               error,
@@ -1042,11 +1140,12 @@ export function listDirectory(
               data,
               mtpMode,
               onSuccess: ({ error, stderr, data }) => {
-                dispatch(actionListDirectory(data, deviceType), getState);
-                dispatch(
-                  actionSetSelectedDirLists({ selected: [] }, deviceType)
-                );
-                dispatch(setCurrentBrowsePath(filePath, deviceType));
+                if (isQuiet) {
+                  dispatch(actionListDirectory(data, deviceType));
+                  dispatch(
+                    actionSetSelectedDirLists({ selected: [] }, deviceType)
+                  );
+                }
 
                 if (onSuccess) {
                   onSuccess({ error, stderr, data });
@@ -1059,6 +1158,51 @@ export function listDirectory(
                 }
               },
             })
+          );
+
+          if ((!error && !stderr) || isCancelled()) {
+            return;
+          }
+
+          if (!getState().Home.mtpDevice.isAvailable) {
+            shownPhoneFolder = null;
+
+            return;
+          }
+
+          // it can't be read: back to the folder it was opened from
+          if (!isOnScreen && previousFolder) {
+            shownPhoneFolder = previousFolder;
+            dispatch(
+              actionEnterDirectory(
+                {
+                  path: previousPath,
+                  nodes: previousList.nodes,
+                  selected: previousList.queue.selected,
+                },
+                deviceType
+              )
+            );
+
+            if (previousList.loading) {
+              dispatch(
+                listDirectory(
+                  { filePath: previousPath, ignoreHidden },
+                  deviceType,
+                  getState
+                )
+              );
+            }
+
+            return;
+          }
+
+          // nothing to go back to: at least it isn't loading any more
+          dispatch(
+            actionListDirectory(
+              getState().Home.directoryLists[deviceType].nodes,
+              deviceType
+            )
           );
         };
 
@@ -1127,6 +1271,8 @@ export function reloadDirList(
                   {
                     filePath,
                     ignoreHidden,
+                    // asked by the user: look at every file again
+                    verify: true,
                     onError: ({ stderr }) => {
                       // if device was changed then reinitialize the mtp
                       if (stderr === MTP_ERROR.ErrorDeviceChanged) {

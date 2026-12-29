@@ -2632,7 +2632,25 @@ class FileExplorer extends Component {
   };
 
   _handleSelectAllClick = (deviceType, event, interactionNodes = null) => {
-    const { directoryLists, actionCreateSelectAllClick } = this.props;
+    const {
+      directoryLists,
+      actionCreateSelectAllClick,
+      actionCreateThrowError,
+    } = this.props;
+    const isDeselecting = event && !event.target.checked;
+
+    // "all" would leave out the files that are still to come, without a word
+    if (!isDeselecting && directoryLists[deviceType].loading) {
+      actionCreateThrowError({
+        message:
+          'The folder is still loading: select everything when all its files are here.',
+        variant: 'info',
+        autoHideDuration: 6000,
+      });
+
+      return;
+    }
+
     const selected =
       (interactionNodes || directoryLists[deviceType].nodes).map(
         (item) => item.path

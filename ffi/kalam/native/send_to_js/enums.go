@@ -22,4 +22,5 @@ const (
 	ErrorSendObject         ErrorType = "ErrorSendObject"
 	ErrorGeneral            ErrorType = "ErrorGeneral"
 	ErrorTransferCancelled  ErrorType = "ErrorTransferCancelled"
+	ErrorListingStopped     ErrorType = "ErrorListingStopped"
 )

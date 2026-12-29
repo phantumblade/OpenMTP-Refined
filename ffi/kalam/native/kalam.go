@@ -286,6 +286,49 @@ func Walk(walkInputJson *C.char, onDonePtr *C.on_cb_result_t) {
 	send_to_js.SendWalk(sendToJsOnDonePtr, files)
 }
 
+// Lists one folder, sending its files to [onUpdatePtr] while they are read.
+//
+//export ListFolder
+func ListFolder(listFolderInputJson *C.char, onUpdatePtr, onDonePtr *C.on_cb_result_t) {
+	sendToJsOnUpdatePtr := (*send_to_js.SendCbResult)(onUpdatePtr)
+	sendToJsOnDonePtr := (*send_to_js.SendCbResult)(onDonePtr)
+
+	// only the newest listing matters: an older one gives up, even if it is
+	// still waiting for the phone
+	outdated := newListing()
+
+	if err := acquireMtp(container.operation.TryAcquireYielding, outdated); err != nil {
+		send_to_js.SendError(sendToJsOnDonePtr, err)
+
+		return
+	}
+	release := transferRelease()
+	defer release()
+
+	i := ListFolderInput{}
+
+	var j = jsoniter.ConfigFastest
+	err := j.UnmarshalFromString(C.GoString(listFolderInputJson), &i)
+	if err != nil {
+		send_to_js.SendError(sendToJsOnDonePtr, fmt.Errorf("error occured while Unmarshalling ListFolder input data %+v: ", err))
+
+		return
+	}
+
+	err = _listFolder(i, func() bool { return outdated() || container.operation.MustYield() },
+		func(u folderUpdate) {
+			send_to_js.SendFolderUpdate(sendToJsOnUpdatePtr, u.files, u.reset, u.read, u.total)
+		})
+	release()
+	if err != nil {
+		send_to_js.SendError(sendToJsOnDonePtr, err)
+
+		return
+	}
+
+	send_to_js.SendFolderDone(sendToJsOnDonePtr)
+}
+
 //export UploadFiles
 func UploadFiles(uploadFilesInputJson *C.char, onPreprocessPtr, onProgressPtr, onDonePtr *C.on_cb_result_t) {
 	sendToJsOnPreprocessPtr := (*send_to_js.SendCbResult)(onPreprocessPtr)

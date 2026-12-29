@@ -256,6 +256,8 @@ func saveDownload(destination string, size int64, modified time.Time, receive fu
 func downloadFilesFast(dev *mtp.Device, storageId uint32, sources []string, destination string,
 	renames map[string]string, preprocessFiles bool, preprocessCb mtpx.MtpPreprocessCb, progressCb mtpx.ProgressCb) error {
 	cache := newPhoneFolderCache(dev, storageId)
+	browser := phoneBrowserFor(dev, storageId)
+	checkedFolders := map[uint32]bool{}
 	destinationRoot := filepath.Clean(destination)
 
 	now := time.Now()
@@ -273,12 +275,16 @@ func downloadFilesFast(dev *mtp.Device, storageId uint32, sources []string, dest
 	// [visit] for every object of every source, in the order chosen
 	forEachItem := func(visit func(item downloadItem) error) error {
 		for _, source := range sources {
-			fi, err := cache.resolve(source)
-			if err != nil {
-				return err
+			// picked in a folder the app has just listed: no need to search it
+			fi := browser.known(source, checkedFolders)
+			if fi == nil {
+				var err error
+				if fi, err = cache.resolve(source); err != nil {
+					return err
+				}
 			}
 
-			err = cache.walk(fi, func(entry *mtpx.FileInfo) error {
+			err := cache.walk(fi, func(entry *mtpx.FileInfo) error {
 				return visit(downloadItem{
 					fi:          entry,
 					destination: downloadDestination(entry.FullPath, fi.FullPath, destinationRoot, renames[source]),

@@ -105,9 +105,21 @@ const buildInternal = () => {
     );
   }
 
+  // large enough to see a folder fill up while it is read
+  const archive = [];
+
+  for (let i = 0; i < 4500; i += 1) {
+    const time = now - 400 * day - i * 3 * 3600 * 1000;
+
+    archive.push(
+      file(`IMG_${stamp(time)}.jpg`, Math.round((2 + random() * 3) * MB), time)
+    );
+  }
+
   return folder('', [
     folder('DCIM', [
       folder('Camera', camera),
+      folder('Archivio 2025', archive),
       folder('.thumbnails', [file('.database_uuid', 36, now - 90 * day)]),
     ]),
     folder('Pictures', [
@@ -279,6 +291,11 @@ const contentFor = (name, index) =>
 
 let cancelRequested = false;
 
+// like Kalam: only the newest listing goes on, a copy stops it, and what was
+// read is kept (folder object id -> ids read)
+let listing = 0;
+const readObjects = new Map();
+
 export class FakeKalam {
   // like Kalam: the copy stops before its next file
   cancelTransfer() {
@@ -381,6 +398,58 @@ export class FakeKalam {
     );
   }
 
+  async listFolder({ storageId, fullPath, skipHiddenFiles, onUpdate }) {
+    listing += 1;
+
+    const ticket = listing;
+    const node = nodeAt(storageId, fullPath);
+
+    if (!node || !node.isFolder) {
+      return later(fail('ErrorInvalidPath', 'path not found'));
+    }
+
+    const parentPath = `/${splitPath(fullPath).join('/')}`;
+    const children = Array.from(node.children.values());
+    const read = readObjects.get(node.objectId) ?? new Set();
+    const known = children.filter(({ objectId }) => read.has(objectId));
+    const missing = children.filter(({ objectId }) => !read.has(objectId));
+    const total = children.length;
+    const files = (nodes) =>
+      nodes
+        .filter((child) => !skipHiddenFiles || !child.name.startsWith('.'))
+        .map((child) => info(child, parentPath, node.objectId));
+
+    readObjects.set(node.objectId, read);
+    await later(null, 60);
+
+    if (ticket !== listing) {
+      return fail('ErrorListingStopped', 'listing stopped');
+    }
+
+    onUpdate({ reset: true, files: files(known), read: known.length, total });
+
+    for (let i = 0; i < missing.length; i += 150) {
+      const group = missing.slice(i, i + 150);
+
+      // eslint-disable-next-line no-await-in-loop
+      await later(null, group.length * 2);
+
+      if (ticket !== listing) {
+        return fail('ErrorListingStopped', 'listing stopped');
+      }
+
+      group.forEach(({ objectId }) => read.add(objectId));
+      onUpdate({
+        reset: false,
+        files: files(group),
+        read: known.length + i + group.length,
+        total,
+      });
+    }
+
+    return ok(true);
+  }
+
   async fileExist({ storageId, files }) {
     return later(
       ok(
@@ -462,6 +531,7 @@ export class FakeKalam {
     };
 
     cancelRequested = false;
+    listing += 1;
     const speed = (FAKE_TRANSFER_SPEEDS[fakeTransferSpeed] || 38) * MB;
     const download = direction === 'download';
     const items = [];

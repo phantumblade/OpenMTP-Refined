@@ -28,6 +28,8 @@ export class Kalam {
         'void MakeDirectory(char* makeDirectoryInputJson, on_cb_result_t* onDonePtr)',
       RenameFile:
         'void RenameFile(char* renameFileInputJson, on_cb_result_t* onDonePtr)',
+      ListFolder:
+        'void ListFolder(char* listFolderInputJson, on_cb_result_t* onUpdatePtr, on_cb_result_t* onDonePtr)',
       Walk: 'void Walk(char* walkInputJson, on_cb_result_t* onDonePtr)',
       DownloadFiles:
         'void DownloadFiles(char* downloadFilesInputJson, on_cb_result_t* onPreprocessPtr, on_cb_result_t* onProgressPtr, on_cb_result_t* onDonePtr)',
@@ -441,6 +443,69 @@ export class Kalam {
         });
       } catch (err) {
         log.error(err, 'Kalam.Walk.catch');
+
+        return resolve(this._getNapiError(err));
+      }
+    });
+  }
+
+  /**
+   * description - List a folder, getting its files while they are read.
+   * A newer call, or any other operation, stops it (ErrorListingStopped)
+   *
+   * @param verify {boolean} read again what is already known too
+   * @param onUpdate {function({reset, files, read, total})}
+   * @return {Promise<object>}
+   */
+  async listFolder({
+    storageId,
+    fullPath,
+    skipHiddenFiles,
+    verify = false,
+    onUpdate,
+  }) {
+    checkIf(storageId, 'number');
+    checkIf(fullPath, 'string');
+    checkIf(skipHiddenFiles, 'boolean');
+    checkIf(onUpdate, 'function');
+
+    return new Promise((resolve) => {
+      try {
+        const callback = koffi.pointer(this.callbackDictionary.onCbResult);
+        const rawOnUpdatePtr = koffi.register((result) => {
+          try {
+            const { data } = this._getData(JSON.parse(result));
+
+            onUpdate({ ...data, files: data.files ?? [] });
+          } catch (err) {
+            log.error(err, 'Kalam.ListFolder.onUpdate');
+          }
+        }, callback);
+        const rawOnDonePtr = koffi.register(
+          (result) => resolve(this._getData(JSON.parse(result))),
+          callback
+        );
+
+        const ListFolder = this._fn('ListFolder');
+        const json = JSON.stringify({
+          storageId: parseInt(storageId, 10),
+          fullPath,
+          skipHiddenFiles,
+          verify,
+        });
+
+        ListFolder.async(json, rawOnUpdatePtr, rawOnDonePtr, (err, _) => {
+          koffi.unregister(rawOnUpdatePtr);
+          koffi.unregister(rawOnDonePtr);
+
+          if (!undefinedOrNull(err)) {
+            log.error(err, 'Kalam.ListFolder.async');
+
+            return resolve(this._getNapiError(err));
+          }
+        });
+      } catch (err) {
+        log.error(err, 'Kalam.ListFolder.catch');
 
         return resolve(this._getNapiError(err));
       }

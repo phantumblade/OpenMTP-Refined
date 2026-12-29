@@ -6,6 +6,9 @@ import (
 	"github.com/ganeshrvel/go-mtpx"
 	"log"
 	"strings"
+	"time"
+
+	"kalam/send_to_js"
 )
 
 func verifyMtpSession(c verifyMtpSessionMode) error {
@@ -138,6 +141,11 @@ func _renameFile(storageId uint32, fileProp mtpx.FileProp, newFileName string) (
 		return err
 	}
 
+	// the object keeps its id: the name kept for it is no longer right
+	if container.browser != nil {
+		container.browser.forget(fileProp.FullPath)
+	}
+
 	_, err := mtpx.RenameFile(container.dev, storageId, fileProp, newFileName)
 	if err != nil {
 		invalidateMtpSessionOnFatalError(err)
@@ -208,6 +216,7 @@ func _dispose() error {
 
 	container.dev = nil
 	container.deviceInfo = nil
+	container.browser = nil
 
 	if dev == nil {
 		return nil
@@ -221,6 +230,7 @@ func _dispose() error {
 func invalidateMtpSession() {
 	container.dev = nil
 	container.deviceInfo = nil
+	container.browser = nil
 }
 
 func invalidateMtpSessionOnFatalError(err error) {
@@ -234,12 +244,38 @@ func invalidateMtpSessionOnFatalError(err error) {
 	}
 }
 
+// how long a listing may take to step aside: it finishes the request it has
+// sent, and a phone can take seconds to list a large folder
+const yieldTimeout = 20 * time.Second
+
 func lockMtp() error {
-	if !container.operation.TryAcquire() {
-		return fmt.Errorf("ErrorMtpLockExists")
+	return acquireMtp(container.operation.TryAcquire, func() bool { return false })
+}
+
+// Takes the device, asking a folder listing to step aside. Any other
+// operation is not interrupted: the app is told that the phone is busy.
+func acquireMtp(try func() bool, abandoned func() bool) error {
+	if try() {
+		return nil
 	}
 
-	return nil
+	deadline := time.Now().Add(yieldTimeout)
+	for container.operation.RequestYield() && time.Now().Before(deadline) {
+		if abandoned() {
+			return send_to_js.ListingStoppedError{}
+		}
+		time.Sleep(2 * time.Millisecond)
+		if try() {
+			return nil
+		}
+	}
+
+	// it may have ended between the two checks
+	if try() {
+		return nil
+	}
+
+	return fmt.Errorf("ErrorMtpLockExists")
 }
 
 func unlockMtp() {

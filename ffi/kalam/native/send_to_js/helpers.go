@@ -88,6 +88,10 @@ func processError(e error) (errorType ErrorType, errorMsg string) {
 		errorType = ErrorTransferCancelled
 		errorMsg = v.Error()
 
+	case ListingStoppedError:
+		errorType = ErrorListingStopped
+		errorMsg = v.Error()
+
 	case SendObjectFailedError:
 		errorType = ErrorSendObject
 		errorMsg = v.Error()

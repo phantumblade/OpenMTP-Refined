@@ -129,6 +129,49 @@ export class FileExplorerRepository {
   }
 
   /**
+   * description - List a folder of the phone, getting its files while they
+   * are read. Legacy mode only answers at the end: one update with all.
+   */
+  async listPhoneFolder({
+    filePath,
+    ignoreHidden,
+    storageId,
+    verify,
+    onUpdate,
+  }) {
+    checkIf(storageId, 'number');
+
+    if (getMtpModeSetting() !== MTP_MODE.legacy) {
+      return this.kalamMtpDataSource.listFolder({
+        filePath,
+        ignoreHidden,
+        storageId,
+        verify,
+        onUpdate,
+      });
+    }
+
+    const result = await this.legacyMtpDataSource.listFiles({
+      filePath,
+      ignoreHidden,
+      storageId,
+    });
+
+    if (!result?.error && !result?.stderr) {
+      const files = result?.data ?? [];
+
+      onUpdate({
+        reset: true,
+        files,
+        read: files.length,
+        total: files.length,
+      });
+    }
+
+    return result;
+  }
+
+  /**
    * description - Rename a file
    *
    * @param deviceType

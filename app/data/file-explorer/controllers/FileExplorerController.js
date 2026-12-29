@@ -8,6 +8,7 @@ import {
 } from '../../../helpers/processBufferOutput';
 import { getMtpModeSetting } from '../../../helpers/settings';
 import { DEVICE_TYPE } from '../../../enums';
+import { MTP_ERROR } from '../../../enums/mtpError';
 import { unixTimestampNow } from '../../../utils/date';
 
 class FileExplorerController {
@@ -200,6 +201,41 @@ class FileExplorerController {
     });
 
     this._sentEvent({ result, deviceType, eventKey: 'LIST_FILES' });
+
+    return result;
+  }
+
+  /**
+   * Lists a folder of the phone; [onUpdate] gets its files while they are
+   * read: ({reset, files, read, total}).
+   */
+  async listPhoneFolder({
+    filePath,
+    ignoreHidden,
+    storageId,
+    verify = false,
+    onUpdate,
+  }) {
+    checkIf(filePath, 'string');
+    checkIf(ignoreHidden, 'boolean');
+    checkIf(onUpdate, 'function');
+
+    const result = await this.repository.listPhoneFolder({
+      filePath,
+      ignoreHidden,
+      storageId,
+      verify,
+      onUpdate,
+    });
+
+    // stepping aside for something else is not a problem to report
+    if (result?.stderr !== MTP_ERROR.ErrorListingStopped) {
+      this._sentEvent({
+        result,
+        deviceType: DEVICE_TYPE.mtp,
+        eventKey: 'LIST_FILES',
+      });
+    }
 
     return result;
   }

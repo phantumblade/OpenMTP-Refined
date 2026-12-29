@@ -610,6 +610,7 @@ class FileExplorerBodyRender extends PureComponent {
           countedNodes={this.getBaseFilteredNodes(
             directoryLists[deviceType].nodes
           )}
+          loading={directoryLists[deviceType].loading}
           kindFilter={kindFilter}
           onKindFilterChange={this.handleKindFilterChange}
           fileTransferClipboard={fileTransferClipboard}

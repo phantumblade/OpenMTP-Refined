@@ -15,6 +15,8 @@ type deviceContainer struct {
 	dev        *mtp.Device
 	deviceInfo *mtp.DeviceInfo
 	operation  mtpcoord.Coordinator
+	// the folders read so far, while this phone stays connected
+	browser *phoneBrowser
 }
 
 type MakeDirectoryInput struct {
@@ -44,6 +46,14 @@ type WalkInput struct {
 	Recursive           bool   `json:"recursive"`
 	SkipDisallowedFiles bool   `json:"skipDisallowedFiles"`
 	SkipHiddenFiles     bool   `json:"skipHiddenFiles"`
+}
+
+type ListFolderInput struct {
+	StorageId       uint32 `json:"storageId"`
+	FullPath        string `json:"fullPath"`
+	SkipHiddenFiles bool   `json:"skipHiddenFiles"`
+	// read again everything already known (the user asked to refresh)
+	Verify bool `json:"verify"`
 }
 
 type UploadFilesInput struct {

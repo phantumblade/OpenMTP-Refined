@@ -20,4 +20,5 @@ export const MTP_ERROR = {
   ErrorMtpLockExists: 'ErrorMtpLockExists',
   ErrorMtpDetectFailed: 'ErrorMtpDetectFailed',
   ErrorTransferCancelled: 'ErrorTransferCancelled',
+  ErrorListingStopped: 'ErrorListingStopped',
 };

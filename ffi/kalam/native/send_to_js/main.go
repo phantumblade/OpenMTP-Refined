@@ -136,7 +136,7 @@ func SendRenameFile(onDonePtr *SendCbResult) {
 	send(onDonePtr, json)
 }
 
-func SendWalk(onDonePtr *SendCbResult, files []*mtpx.FileInfo) {
+func outputFiles(files []*mtpx.FileInfo) []FileInfo {
 	var outputFiles []FileInfo
 
 	for _, f := range files {
@@ -155,8 +155,32 @@ func SendWalk(onDonePtr *SendCbResult, files []*mtpx.FileInfo) {
 		outputFiles = append(outputFiles, outputFile)
 	}
 
+	return outputFiles
+}
+
+func SendWalk(onDonePtr *SendCbResult, files []*mtpx.FileInfo) {
 	o := WalkResult{
-		Data: outputFiles,
+		Data: outputFiles(files),
+	}
+
+	json := toJson(o)
+
+	send(onDonePtr, json)
+}
+
+func SendFolderUpdate(onUpdatePtr *SendCbResult, files []*mtpx.FileInfo, reset bool, read, total int) {
+	o := FolderUpdateResult{
+		Data: FolderUpdate{Reset: reset, Files: outputFiles(files), Read: read, Total: total},
+	}
+
+	json := toJson(o)
+
+	send(onUpdatePtr, json)
+}
+
+func SendFolderDone(onDonePtr *SendCbResult) {
+	o := FolderDoneResult{
+		Data: true,
 	}
 
 	json := toJson(o)

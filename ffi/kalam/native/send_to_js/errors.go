@@ -52,3 +52,9 @@ type LocalFileReadError struct {
 }
 
 func (e LocalFileReadError) Error() string { return e.Err.Error() }
+
+// Listing a folder stepped aside for another operation, or for a newer
+// listing. The app asks again when the phone is free, if it still needs it.
+type ListingStoppedError struct{}
+
+func (ListingStoppedError) Error() string { return "listing stopped" }

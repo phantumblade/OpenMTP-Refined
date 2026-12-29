@@ -9,6 +9,10 @@ import { kalamDebugReportCli } from '../../../helpers/binaries';
 import { isFakePhoneOn } from '../../../helpers/devMode';
 import { fakeKalam } from '../../../helpers/devPhone';
 
+// MTP exposes the object's modification time, not a reliable filesystem
+// creation time.
+const withDateModified = (item) => ({ ...item, dateModified: item.dateAdded });
+
 export class FileExplorerKalamDataSource {
   constructor() {
     this.realKalam = new Kalam();
@@ -145,13 +149,44 @@ export class FileExplorerKalamDataSource {
 
       return {
         ...result,
-        data: result.data.map((item) => ({
-          ...item,
-          // MTP exposes the object's modification time, not a reliable
-          // filesystem creation time.
-          dateModified: item.dateAdded,
-        })),
+        data: result.data.map(withDateModified),
       };
+    } catch (e) {
+      log.error(e);
+
+      return {
+        error: e,
+        stderr: null,
+        data: null,
+      };
+    }
+  }
+
+  /**
+   * description - List a folder, getting its files while they are read
+   *
+   * @param filePath
+   * @param ignoreHidden
+   * @param storageId
+   * @param verify - read again what is already known too
+   * @param onUpdate - ({reset, files, read, total})
+   * @return {Promise<{data: boolean|null, error: string|null, stderr: string|null}>}
+   */
+  async listFolder({ filePath, ignoreHidden, storageId, verify, onUpdate }) {
+    checkIf(filePath, 'string');
+    checkIf(ignoreHidden, 'boolean');
+    checkIf(storageId, 'number');
+    checkIf(onUpdate, 'function');
+
+    try {
+      return await this.kalamFfi.listFolder({
+        fullPath: filePath,
+        storageId,
+        skipHiddenFiles: ignoreHidden,
+        verify,
+        onUpdate: (update) =>
+          onUpdate({ ...update, files: update.files.map(withDateModified) }),
+      });
     } catch (e) {
       log.error(e);
 
