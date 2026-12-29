@@ -108,7 +108,7 @@ func _fileExists(storageId uint32, fileProps []mtpx.FileProp) (exists []mtpx.Fil
 		return []mtpx.FileExistsContainer{}, err
 	}
 
-	exists, err := mtpx.FileExists(container.dev, storageId, fileProps)
+	exists, err := newPhoneNameIndex(container.dev, storageId).existing(fileProps)
 	if err != nil {
 		invalidateMtpSessionOnFatalError(err)
 

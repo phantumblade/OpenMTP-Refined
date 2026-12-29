@@ -28,6 +28,11 @@ export const requestTransferCancel = (sessionId) => {
   sendToNative();
 };
 
+// "Cancel" while the destination is being checked: the phone stops looking
+// and is free again. Nothing is remembered for the copy: the same clipboard
+// pasted again keeps its session id and must not start out cancelled.
+export const stopDestinationCheck = sendToNative;
+
 export const isTransferCancelRequested = (sessionId) =>
   Boolean(sessionId) && requested.has(sessionId);
 

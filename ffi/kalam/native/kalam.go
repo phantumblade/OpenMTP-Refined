@@ -152,6 +152,8 @@ func FileExists(fileExistsInputJson *C.char, onDonePtr *C.on_cb_result_t) {
 		return
 	}
 	defer unlockMtp()
+	// "Cancel" stops the check too (see exists.go)
+	resetTransferCancel()
 
 	i := FileExistsInput{}
 
