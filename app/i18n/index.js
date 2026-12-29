@@ -139,6 +139,15 @@ const italian = {
   'Connected selection': 'Selezione collegata',
   'Selected items next to each other join into one shape, like the button groups of the app.':
     'Gli elementi selezionati vicini si uniscono in un’unica forma, come i gruppi di pulsanti dell’app.',
+  'Phone folders open right away': 'Le cartelle del telefono si aprono subito',
+  'Even folders with thousands of photos open at once and fill up while you look. Change folder whenever you like, and the ones already seen come back instantly.':
+    'Anche le cartelle con migliaia di foto si aprono subito e si riempiono mentre guardi. Cambia cartella quando vuoi: quelle già viste ricompaiono all’istante.',
+  'Faster copies to the phone': 'Copie verso il telefono più veloci',
+  'Copies start much sooner, and keep their speed even when the phone folder is already full of files.':
+    'Le copie partono molto prima e restano veloci anche quando la cartella del telefono è già piena di file.',
+  'Cancel means stop': 'Annulla vuol dire stop',
+  'Cancel also works while the app is still checking the destination, and always tells you how many files were copied.':
+    'Annulla funziona anche mentre l’app sta ancora controllando la destinazione, e ti dice sempre quanti file sono stati copiati.',
   'Faster copies from the phone': 'Copie dal telefono più veloci',
   'Copying many photos and videos to the Mac starts right away and goes much faster, without long waits while preparing.':
     'Copiare tante foto e video sul Mac parte subito ed è molto più veloce, senza lunghe attese di preparazione.',

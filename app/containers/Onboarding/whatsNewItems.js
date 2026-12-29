@@ -8,6 +8,34 @@ import semver from 'semver';
 // - description: shown when the item is the featured one or a card
 // - action: 'backupGuide' adds "How it works" (photo backup)
 export const WHATS_NEW_ITEMS = [
+  // 4.1.10
+  {
+    since: '4.1.10',
+    weight: 85,
+    icon: 'folder_open',
+    title: 'Phone folders open right away',
+    chip: 'Phone folders open right away',
+    description:
+      'Even folders with thousands of photos open at once and fill up while you look. Change folder whenever you like, and the ones already seen come back instantly.',
+  },
+  {
+    since: '4.1.10',
+    weight: 70,
+    icon: 'mobile_arrow_up_right',
+    title: 'Faster copies to the phone',
+    chip: 'Faster copies to the phone',
+    description:
+      'Copies start much sooner, and keep their speed even when the phone folder is already full of files.',
+  },
+  {
+    since: '4.1.10',
+    weight: 55,
+    icon: 'stop_circle',
+    title: 'Cancel means stop',
+    chip: 'Cancel means stop',
+    description:
+      'Cancel also works while the app is still checking the destination, and always tells you how many files were copied.',
+  },
   // 4.1.9
   {
     since: '4.1.9',
