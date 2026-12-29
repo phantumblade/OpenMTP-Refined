@@ -142,7 +142,7 @@ const italian = {
   'Faster copies from the phone': 'Copie dal telefono più veloci',
   'Copying many photos and videos to the Mac starts right away and goes much faster, without long waits while preparing.':
     'Copiare tante foto e video sul Mac parte subito ed è molto più veloce, senza lunghe attese di preparazione.',
-  'The green app colour is now as balanced as the blue one, in both the light and the dark theme.':
+  'The green app color is now as balanced as the blue one, in both the light and the dark theme.':
     'Il colore verde dell’app ora è equilibrato come il blu, sia nel tema chiaro sia in quello scuro.',
   'Permissions that stay': 'Permessi che restano',
   'The folders and disks you allow stay allowed after an update: macOS no longer asks again each time.':
@@ -252,11 +252,11 @@ const italian = {
   'Copies in the background': 'Copie in background',
   'A long copy shrinks into a floating pill, and macOS tells you when it ends.':
     'Una copia lunga si riduce a una pillola mobile, e macOS ti avvisa quando finisce.',
-  'Your app colour': 'Il colore che vuoi',
-  'Blue, purple, pink, red, orange, yellow or green, or the macOS accent colour: the whole app follows it.':
+  'Your app color': 'Il colore che vuoi',
+  'Blue, purple, pink, red, orange, yellow or green, or the macOS accent color: the whole app follows it.':
     'Blu, viola, rosa, rosso, arancione, giallo o verde, oppure il colore di macOS: tutta l’app lo segue.',
   'Material 3 Expressive': 'Material 3 Expressive',
-  'Google Sans Flex, livelier colours and spring motion in buttons, switches, menus and tiles.':
+  'Google Sans Flex, livelier colors and spring motion in buttons, switches, menus and tiles.':
     'Google Sans Flex, colori più vivi e movimenti a molla in pulsanti, interruttori, menu e riquadri.',
   'Also new': 'Inoltre',
   'Summary at the end of a copy': 'Riepilogo a fine copia',
@@ -457,7 +457,7 @@ const italian = {
     'I colori del menu che si apre con il clic destro.',
   'Neutral, like the rest of the window.':
     'Neutro, come il resto della finestra.',
-  'In the app colour, so it stands out.':
+  'In the app color, so it stands out.':
     'Nel colore dell’app, per farlo risaltare.',
   'Phone connection': 'Connessione al telefono',
   'How OpenMTP talks to Android phones over USB.':
@@ -848,7 +848,7 @@ const italian = {
   'Switch quickly to check every screen in every look.':
     'Cambia al volo per controllare ogni schermata in ogni aspetto.',
   Style: 'Stile',
-  Colour: 'Colore',
+  Color: 'Colore',
   Typeface: 'Carattere',
   System: 'Di sistema',
   // transfer dialog ("living shape")
@@ -890,6 +890,8 @@ const italian = {
     '{count} elementi ci sono già in “{folder}”.',
   'Choose what to do with each one; the copy starts when you press Continue.':
     'Scegli cosa fare con ciascuno; la copia parte quando premi Continua.',
+  'For now nothing is copied: choose what to do with each one.':
+    'Per ora non viene copiato nulla: scegli cosa fare con ciascuno.',
   'For all': 'Per tutti',
   '1 new': '1 nuovo',
   '1 replaced': '1 sostituito',

@@ -1,4 +1,4 @@
-import React, { PureComponent } from 'react';
+import React, { PureComponent, useCallback, useState } from 'react';
 import { withStyles } from '@material-ui/core/styles';
 import Dialog from '@material-ui/core/Dialog';
 import DialogContent from '@material-ui/core/DialogContent';
@@ -11,6 +11,7 @@ import SlotText from '../../SlotText';
 import { styles } from '../styles/FileTransferDialog';
 import {
   FILE_TRANSFER_PHASE,
+  initialFileTransferProgress,
   isTransferPhaseActive,
   transferStepStates,
 } from '../../../helpers/fileTransfer';
@@ -672,7 +673,9 @@ class FileTransferDialog extends PureComponent {
               )}
             </b>{' '}
             {this.t(
-              'Choose what to do with each one; the copy starts when you press Continue.'
+              plan.copies > 0
+                ? 'Choose what to do with each one; the copy starts when you press Continue.'
+                : 'For now nothing is copied: choose what to do with each one.'
             )}
           </span>
         </div>
@@ -855,7 +858,7 @@ class FileTransferDialog extends PureComponent {
   }
 
   render() {
-    const { classes: styles, transfer, trigger } = this.props;
+    const { classes: styles, onExited, transfer, trigger } = this.props;
     const active = isTransferPhaseActive(transfer.phase);
     const heroPhase = HERO_PHASE[transfer.phase] || 'checking';
     const stalled = this.isStalled();
@@ -883,6 +886,7 @@ class FileTransferDialog extends PureComponent {
         TransitionProps={{
           getMorphOrigin: this.getMorphOrigin,
           getMorphTarget: this.getMorphTarget,
+          onExited,
         }}
       >
         <div className={styles.header}>
@@ -892,8 +896,15 @@ class FileTransferDialog extends PureComponent {
           <div className={styles.subtitle}>{this.subtitle()}</div>
         </div>
 
-        <DialogContent className={styles.content}>
+        <DialogContent
+          className={classNames(styles.content, {
+            [styles.contentAsking]: heroPhase === 'conflict',
+          })}
+        >
           <TransferHero
+            className={classNames(styles.hero, {
+              [styles.heroAsking]: heroPhase === 'conflict',
+            })}
             phase={heroPhase}
             fraction={this.progress() / 100}
             stalled={stalled || Boolean(transfer.cancelling)}
@@ -978,4 +989,27 @@ class FileTransferDialog extends PureComponent {
   }
 }
 
-export default withStyles(styles)(FileTransferDialog);
+const StyledFileTransferDialog = withStyles(styles)(FileTransferDialog);
+
+// Closing the dialog clears the transfer at once, but the dialog takes a
+// moment to leave: until it is gone it keeps the copy it was showing, instead
+// of an empty one ("0 items").
+export default function FileTransferDialogUntilGone({ transfer, ...props }) {
+  const [shown, setShown] = useState(transfer);
+  const handleExited = useCallback(
+    () => setShown(initialFileTransferProgress),
+    []
+  );
+
+  if (transfer.toggle && transfer !== shown) {
+    setShown(transfer);
+  }
+
+  return (
+    <StyledFileTransferDialog
+      {...props}
+      transfer={shown}
+      onExited={handleExited}
+    />
+  );
+}

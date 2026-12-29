@@ -100,7 +100,7 @@ export const WHATS_NEW_ITEMS = [
     title: 'A calmer green',
     chip: 'A calmer green',
     description:
-      'The green app colour is now as balanced as the blue one, in both the light and the dark theme.',
+      'The green app color is now as balanced as the blue one, in both the light and the dark theme.',
   },
   // 4.1.5
   {
@@ -212,10 +212,10 @@ export const WHATS_NEW_ITEMS = [
     since: '4.1.0',
     weight: 75,
     icon: 'palette',
-    title: 'Your app colour',
-    chip: 'Your app colour',
+    title: 'Your app color',
+    chip: 'Your app color',
     description:
-      'Blue, purple, pink, red, orange, yellow or green, or the macOS accent colour: the whole app follows it.',
+      'Blue, purple, pink, red, orange, yellow or green, or the macOS accent color: the whole app follows it.',
   },
   {
     since: '4.1.0',
@@ -224,7 +224,7 @@ export const WHATS_NEW_ITEMS = [
     title: 'Material 3 Expressive',
     chip: 'Material 3 Expressive',
     description:
-      'Google Sans Flex, livelier colours and spring motion in buttons, switches, menus and tiles.',
+      'Google Sans Flex, livelier colors and spring motion in buttons, switches, menus and tiles.',
   },
   {
     since: '4.1.0',

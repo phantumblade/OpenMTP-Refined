@@ -667,9 +667,7 @@ export default class SettingsDialog extends PureComponent {
                           icon: 'auto_awesome',
                           value: APP_MENU_STYLE_TYPE.vibrant,
                           title: t('Vibrant'),
-                          description: t(
-                            'In the app colour, so it stands out.'
-                          ),
+                          description: t('In the app color, so it stands out.'),
                         })}
                       </RadioGroup>
                     ),

@@ -496,7 +496,8 @@ export class FakeKalam {
         } else {
           const walkLocal = (localPath, target) => {
             const stat = fs.statSync(localPath);
-            const name = path.basename(localPath);
+            // the name it gets on the phone ("Keep both" gives another one)
+            const name = path.posix.basename(target);
 
             if (stat.isDirectory()) {
               items.push({ name, folder: true, target, size: 0 });

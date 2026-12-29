@@ -16,7 +16,8 @@ const RADIUS = 28;
 const PAPER_CORE = '[data-transfer-core]';
 const PILL = '[data-transfer-pill]';
 const PILL_ICON = '[data-transfer-pill-icon]';
-// below the dialog (1300), above the app and the pill's usual layer (1200)
+// below the dialog (1300), above the app and the pill's usual layer (1200);
+// the scrim fades out one layer below it
 const SURFACE_Z = 1250;
 const EFFECTS_EASE = 'cubic-bezier(0.2, 0, 0, 1)';
 
@@ -205,11 +206,25 @@ export const morphDialogToPill = (paper, backdrop) => {
     )
   );
 
+  // the dialog's own scrim lies above the surface and would dim it on its way
+  // to the pill: a copy of it fades out behind the surface instead
   if (backdrop) {
+    const { backgroundColor, opacity } = getComputedStyle(backdrop);
+    const scrim = fixedNode('div', SURFACE_Z - 1);
+
+    scrim.style.right = '0';
+    scrim.style.bottom = '0';
+    scrim.style.backgroundColor = backgroundColor;
+    document.body.appendChild(scrim);
+    nodes.push(scrim);
     anims.push(
-      backdrop.animate([{ opacity: 1 }, { opacity: 0 }], {
+      scrim.animate([{ opacity }, { opacity: 0 }], {
         duration: 180,
         easing: EFFECTS_EASE,
+        fill: 'forwards',
+      }),
+      backdrop.animate([{ opacity: 0 }, { opacity: 0 }], {
+        duration: 180,
         fill: 'forwards',
       })
     );

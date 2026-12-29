@@ -2,6 +2,7 @@ const assert = require('assert');
 const {
   createTransferSessionId,
   FILE_TRANSFER_PHASE,
+  isCurrentTransfer,
   isTransferPhaseActive,
   isTransferPhaseTerminal,
   isFatalMtpTransportError,
@@ -162,6 +163,32 @@ function main() {
   assert.strictEqual('minimized' in update, false);
   assert.strictEqual({ ...minimizedProgress, ...update }.minimized, true);
   assert.strictEqual({ ...minimizedProgress, ...update }.filesSent, 3);
+
+  // cancelled while the destination was being checked: the answer that comes
+  // later must not start the copy, not even when the same one was asked again
+  const asked = { sessionId, startedAt: 1000 };
+  const checking = {
+    ...asked,
+    toggle: true,
+    phase: FILE_TRANSFER_PHASE.checking,
+  };
+
+  assert.strictEqual(isCurrentTransfer(checking, asked), true);
+  assert.strictEqual(
+    isCurrentTransfer({ ...checking, minimized: true }, asked),
+    true
+  );
+  assert.strictEqual(
+    isCurrentTransfer(
+      resetTransferProgress({ progress: checking }).progress,
+      asked
+    ),
+    false
+  );
+  assert.strictEqual(
+    isCurrentTransfer({ ...checking, startedAt: 2000 }, asked),
+    false
+  );
 
   // eslint-disable-next-line no-console
   console.info(

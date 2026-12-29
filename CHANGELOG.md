@@ -7,6 +7,27 @@ Version 4.0.0 is the first release of the fork with its own version number.
 
 ## Unreleased
 
+### Fixed
+
+- "Cancel" pressed while the destination is being checked now really stops the
+  copy: it used to start anyway as soon as the check ended.
+- The question about items already there keeps "Cancel" and "Continue" in sight
+  in low windows too: the rest of the dialog scrolls.
+- Closing the transfer dialog no longer flashes an empty copy ("0 items"):
+  it keeps the one it was showing until it is gone.
+- "Continue in the background" no longer darkens the dialog on its way to the
+  pill: the scrim now fades out behind it.
+- Copying to the phone starts much sooner: checking what is already at the
+  destination reads each phone folder once, instead of once per file.
+- "Cancel" during that check also stops the phone, which used to stay busy
+  ("Operation in progress") until the check ended.
+- A phone that can't be read during the check is now reported, instead of
+  being taken for an empty destination.
+- In low windows the question about items already there has one scrollbar and
+  a smaller hero; its buttons use the app's typeface, and its text no longer
+  mentions "Continue" when nothing would be copied.
+- "Color" is spelled the same way in every text of the app.
+
 ## 4.1.9 — 2026-12-15
 
 ### Added

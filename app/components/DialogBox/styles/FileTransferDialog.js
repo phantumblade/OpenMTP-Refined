@@ -1,4 +1,5 @@
 import { m3Motion, m3Shape, m3Type } from '../../../styles/m3/tokens';
+import { HERO_SIZE } from '../../m3/transferHero/styles';
 
 // File transfer dialog, Material 3 Expressive, "living shape". The dialog
 // container itself (surfaceContainerHigh, 28px corners) comes from the
@@ -7,6 +8,9 @@ const reduced = '@media (prefers-reduced-motion: reduce)';
 const SPATIAL_FAST = 'cubic-bezier(0.42, 1.67, 0.21, 0.9)';
 // height of a phase in the connected group, and its outer corner
 const STEP_HEIGHT = 34;
+// here the question doesn't fit whole: it scrolls as one, with a smaller hero
+const lowWindow = '@media (max-height: 799px)';
+const LOW_HERO_SCALE = 0.56;
 
 export const styles = (theme) => {
   const { m3 } = theme.palette;
@@ -35,6 +39,25 @@ export const styles = (theme) => {
     content: {
       paddingTop: 12,
       overflow: 'visible',
+    },
+    // the question can be taller than the window: it scrolls, and the buttons
+    // under it stay in sight
+    contentAsking: {
+      overflowY: 'auto',
+      overscrollBehavior: 'contain',
+    },
+    hero: {
+      transformOrigin: '50% 0',
+      transition: `margin-bottom ${m3Motion.defaultSpatial}, transform ${m3Motion.defaultSpatial}`,
+      [reduced]: { transition: 'none' },
+    },
+    heroAsking: {
+      [lowWindow]: {
+        transform: `scale(${LOW_HERO_SCALE})`,
+        marginBottom: -HERO_SIZE * (1 - LOW_HERO_SCALE),
+        // its label would be too small to read, and the title says the same
+        '& > span': { display: 'none' },
+      },
     },
 
     /* the big number under the hero */
@@ -264,9 +287,10 @@ export const styles = (theme) => {
       display: 'flex',
       flexDirection: 'column',
       gap: 2,
-      maxHeight: 232,
+      maxHeight: 'clamp(160px, 100vh - 640px, 232px)',
       overflowY: 'auto',
-      overscrollBehavior: 'contain',
+      // the whole question scrolls: no second scrollbar inside it
+      [lowWindow]: { maxHeight: 'none', overflowY: 'visible' },
     },
     conflictRow: {
       display: 'flex',
@@ -332,6 +356,7 @@ export const styles = (theme) => {
     },
     choice: {
       ...m3Type.labelLarge,
+      fontFamily: 'inherit',
       display: 'inline-flex',
       alignItems: 'center',
       gap: 6,

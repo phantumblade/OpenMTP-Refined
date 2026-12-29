@@ -68,6 +68,17 @@ export function isTransferPhaseActive(phase) {
   return activePhases.has(phase);
 }
 
+// Is [session] still the transfer in progress? Not once the user has cancelled
+// it, nor when another one took its place. The same clipboard pasted again
+// keeps its session id, so the start time tells the two attempts apart.
+export function isCurrentTransfer(progress, session) {
+  return Boolean(
+    progress?.toggle &&
+      progress.sessionId === session.sessionId &&
+      progress.startedAt === session.startedAt
+  );
+}
+
 export function isTransferPhaseTerminal(phase) {
   return [
     FILE_TRANSFER_PHASE.completed,

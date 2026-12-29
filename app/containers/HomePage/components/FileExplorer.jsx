@@ -105,6 +105,7 @@ import {
   createTransferSessionId,
   FILE_TRANSFER_PHASE,
   isFatalMtpTransportError,
+  isCurrentTransfer,
   isTransferPhaseActive,
   isTransferPhaseTerminal,
   normalizeTransferError,
@@ -139,6 +140,7 @@ import {
   isTransferCancelledError,
   requestTransferCancel,
   resendTransferCancel,
+  stopDestinationCheck,
 } from '../../../helpers/transferCancel';
 import {
   clearIncomingTransfer,
@@ -282,6 +284,23 @@ class FileExplorer extends Component {
         phase === FILE_TRANSFER_PHASE.completed ? 1500 : 0
       );
     }
+
+    // cancelled before it started: nothing is coming any more. The dialog
+    // belongs to the phone's pane, so the pane that started the copy (it can
+    // be the Mac's) learns it here.
+    const {
+      toggle,
+      phase: previousPhase,
+      sessionId: previousSessionId,
+    } = prevProps.fileTransferProgess || {};
+
+    if (toggle && !fileTransferProgess?.toggle) {
+      this.pendingTransferSession = null;
+
+      if (!isTransferPhaseTerminal(previousPhase)) {
+        clearIncomingTransfer(previousSessionId);
+      }
+    }
   }
 
   componentWillUnmount() {
@@ -308,6 +327,24 @@ class FileExplorer extends Component {
 
     actionCreatedDisposeMtp({ deviceType });
   }
+
+  // The phone has answered: is [session] still wanted? "Cancel" may have been
+  // pressed while it was thinking.
+  _isTransferWanted = (session) => {
+    const { fileTransferProgess } = this.props;
+
+    if (isCurrentTransfer(fileTransferProgess, session)) {
+      return true;
+    }
+
+    logTransferEvent({
+      sessionId: session.sessionId,
+      event: 'cancelled_before_start',
+      details: { phase: session.phase },
+    });
+
+    return false;
+  };
 
   // what this copy brings into [destinationFolder], so the pane showing it
   // lists the items right away (helpers/incomingTransfer)
@@ -2183,6 +2220,10 @@ class FileExplorer extends Component {
         storageId,
       });
 
+      if (!this._isTransferWanted(transferSession)) {
+        return null;
+      }
+
       if (!existing || existing.error || !Array.isArray(existing.data)) {
         throw (
           existing?.error ||
@@ -2261,6 +2302,10 @@ class FileExplorer extends Component {
           isLoading: false,
           error,
         });
+      }
+
+      if (!this._isTransferWanted(transferSession)) {
+        return null;
       }
 
       actionCreateSetFileTransferProgress({
@@ -2365,6 +2410,10 @@ class FileExplorer extends Component {
     // destination
     const candidates = keepBothCandidates(plan.keepBoth);
     const fail = (error) => {
+      if (!this._isTransferWanted(session)) {
+        return;
+      }
+
       this.pendingTransferSession = null;
       actionCreateSetFileTransferProgress({
         ...session,
@@ -2391,6 +2440,10 @@ class FileExplorer extends Component {
         storageId,
       })
       .then((existing) => {
+        if (!this._isTransferWanted(session)) {
+          return null;
+        }
+
         if (!existing || existing.error || !Array.isArray(existing.data)) {
           return fail(existing?.error || 'no result');
         }
@@ -2457,6 +2510,17 @@ class FileExplorer extends Component {
       stopDevTransfer();
     }
 
+    // closed before the copy started: the phone may still be looking for the
+    // items at the destination, and does nothing else until it ends
+    if (
+      [
+        FILE_TRANSFER_PHASE.checking,
+        FILE_TRANSFER_PHASE.waitingForConfirmation,
+      ].includes(fileTransferProgess?.phase)
+    ) {
+      stopDestinationCheck();
+    }
+
     clearTransferConfirmation();
     this.pendingTransferSession = null;
     actionCreateClearFileTransferProgress();
@@ -2474,7 +2538,12 @@ class FileExplorer extends Component {
   _handleTransferCancel = () => {
     const { fileTransferProgess, actionCreateSetFileTransferProgress } =
       this.props;
-    const { sessionId, phase } = fileTransferProgess || {};
+    const { sessionId, phase, toggle } = fileTransferProgess || {};
+
+    // pressed again while the dialog leaves: nothing is left to stop
+    if (!toggle) {
+      return;
+    }
 
     if (isDevTransferSession(sessionId)) {
       cancelDevTransfer();

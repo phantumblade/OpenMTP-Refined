@@ -725,7 +725,7 @@ class DevPanel extends PureComponent {
             )
           )}
           {this.renderField(
-            this.t('Colour'),
+            this.t('Color'),
             <div className={classes.chips}>
               {Object.values(APP_ACCENT_COLOR_TYPE).map((accent) =>
                 this.renderChip({
