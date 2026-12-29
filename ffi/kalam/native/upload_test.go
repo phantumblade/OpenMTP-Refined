@@ -1,6 +1,12 @@
 package main
 
-import "testing"
+import (
+	"errors"
+	"fmt"
+	"testing"
+
+	"github.com/ganeshrvel/go-mtpfs/mtp"
+)
 
 func TestUploadDestination(t *testing.T) {
 	cases := []struct {
@@ -62,4 +68,63 @@ func TestTransferCancelFlag(t *testing.T) {
 	}
 
 	resetTransferCancel()
+}
+
+func TestReplacingReadsTheFolderOnce(t *testing.T) {
+	resetTransferCancel()
+	x, asked := fakeNames(300)
+	const camera = uint32(3)
+	var removed []uint32
+	remove := func(id uint32) error { removed = append(removed, id); return nil }
+
+	// 200 new photos into a folder of 300: its names are read once
+	for i := 0; i < 200; i++ {
+		name := fmt.Sprintf("new%d.jpg", i)
+		if err := removeExistingPhoneFile(x, camera, name, remove); err != nil {
+			t.Fatal(err)
+		}
+		x.add(camera, name, uint32(9000+i))
+	}
+	if *asked != 301 || len(removed) != 0 {
+		t.Fatalf("asked the phone %d times, removed %v", *asked, removed)
+	}
+
+	// one that is there is replaced, once, whatever the case of its name
+	for i := 0; i < 2; i++ {
+		if err := removeExistingPhoneFile(x, camera, "img7.JPG", remove); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(removed) != 1 || removed[0] != 107 {
+		t.Fatalf("removed %v", removed)
+	}
+}
+
+func TestReplacingChecksBeforeDeleting(t *testing.T) {
+	resetTransferCancel()
+	const camera = uint32(3)
+	entry := func(name string, dir bool, err error) func(uint32) (string, bool, error) {
+		return func(uint32) (string, bool, error) { return name, dir, err }
+	}
+	cases := []struct {
+		label string
+		read  func(uint32) (string, bool, error)
+		fails bool
+	}{
+		{"renamed meanwhile", entry("other.jpg", false, nil), false},
+		{"deleted meanwhile", entry("", false, mtp.RCError(mtp.RC_InvalidObjectHandle)), false},
+		{"a folder", entry("IMG1.jpg", true, nil), true},
+		{"unreadable", entry("", false, errors.New("usb")), true},
+	}
+	for _, c := range cases {
+		x, _ := fakeNames(3)
+		x.readEntry = c.read
+		err := removeExistingPhoneFile(x, camera, "IMG1.jpg", func(uint32) error {
+			t.Errorf("%s: deleted", c.label)
+			return nil
+		})
+		if (err != nil) != c.fails {
+			t.Errorf("%s: err=%v", c.label, err)
+		}
+	}
 }

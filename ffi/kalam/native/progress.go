@@ -35,8 +35,10 @@ func newProgressRelay(send func(interface{})) *progressRelay {
 		for {
 			select {
 			case <-r.done:
-				// Even a short transfer needs its final counters before onDone.
-				if p, ok := r.take().(*mtpx.ProgressInfo); ok && p.Status == mtpx.Completed {
+				// The final counters go out before onDone or onError: a short
+				// transfer has no others, and a cancelled one would report
+				// fewer files than it copied.
+				if p, ok := r.take().(*mtpx.ProgressInfo); ok {
 					send(p)
 				}
 				return

@@ -193,3 +193,18 @@ func BenchmarkProgressUpdate(b *testing.B) {
 		r.progress(p, nil)
 	}
 }
+
+// Cancel right after a file: the count of the files copied still goes out
+func TestRelaySendsLastCountWhenStopped(t *testing.T) {
+	var sent []int64
+	r := newProgressRelay(func(e interface{}) { sent = append(sent, e.(*mtpx.ProgressInfo).FilesSent) })
+	p := &mtpx.ProgressInfo{ActiveFileSize: &mtpx.TransferSizeInfo{}, BulkFileSize: &mtpx.TransferSizeInfo{}, Status: mtpx.InProgress}
+	for i := int64(1); i <= 10; i++ {
+		p.FilesSent = i
+		r.progress(p, nil)
+	}
+	r.stop()
+	if len(sent) != 1 || sent[0] != 10 {
+		t.Fatalf("counts sent: %v", sent)
+	}
+}

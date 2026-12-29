@@ -34,7 +34,7 @@ type phoneNameIndex struct {
 
 	readHandles func(parentId uint32) ([]uint32, error)
 	readName    func(objectId uint32) (string, error)
-	readIsDir   func(objectId uint32) (bool, error)
+	readEntry   func(objectId uint32) (name string, isDir bool, err error)
 }
 
 func newPhoneNameIndex(dev *mtp.Device, storageId uint32) *phoneNameIndex {
@@ -53,11 +53,11 @@ func newPhoneNameIndex(dev *mtp.Device, storageId uint32) *phoneNameIndex {
 
 			return val.Value, err
 		},
-		readIsDir: func(objectId uint32) (bool, error) {
+		readEntry: func(objectId uint32) (string, bool, error) {
 			obj := mtp.ObjectInfo{}
 			err := dev.GetObjectInfo(objectId, &obj)
 
-			return obj.ObjectFormat == mtp.OFC_Association, err
+			return obj.Filename, obj.ObjectFormat == mtp.OFC_Association, err
 		},
 	}
 }
@@ -124,12 +124,25 @@ func (x *phoneNameIndex) find(parentId uint32, name string) (objectId uint32, fo
 	return 0, false, nil
 }
 
+// a file just sent to the phone: folders are not read again to know it
+func (x *phoneNameIndex) add(parentId uint32, name string, objectId uint32) {
+	if f, ok := x.folders[parentId]; ok {
+		f.byName[strings.ToLower(name)] = objectId
+	}
+}
+
+func (x *phoneNameIndex) forget(parentId uint32, name string) {
+	if f, ok := x.folders[parentId]; ok {
+		delete(f.byName, strings.ToLower(name))
+	}
+}
+
 func (x *phoneNameIndex) isDir(objectId uint32) (bool, error) {
 	if dir, ok := x.dirs[objectId]; ok {
 		return dir, nil
 	}
 
-	dir, err := x.readIsDir(objectId)
+	_, dir, err := x.readEntry(objectId)
 	if err != nil {
 		if isGone(err) {
 			return false, nil

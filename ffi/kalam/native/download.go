@@ -352,7 +352,8 @@ func downloadFilesFast(dev *mtp.Device, storageId uint32, sources []string, dest
 		pInfo.FilesSent = filesSent
 		pInfo.FilesSentProgress = mtpx.Percent(float32(filesSent), float32(pInfo.TotalFiles))
 
-		return nil
+		// this file counts too if the copy is cancelled right after it
+		return progressCb(&pInfo, nil)
 	}
 
 	if preprocessFiles {

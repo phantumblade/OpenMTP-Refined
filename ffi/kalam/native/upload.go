@@ -59,25 +59,39 @@ func fileExtension(name string) string {
 	return strings.TrimPrefix(strings.ToLower(filepath.Ext(name)), ".")
 }
 
-// a file of the phone with [name] in [parentId] is replaced
-func removeExistingPhoneFile(dev *mtp.Device, storageId, parentId uint32, name string) error {
-	existing, err := mtpx.GetObjectFromParentIdAndFilename(dev, storageId, parentId, name)
-	if err != nil {
-		var notFound mtpx.FileNotFoundError
-		if errors.As(err, &notFound) {
-			return nil
-		}
-
+// A file of the phone with [name] in [parentId] is replaced. The names of a
+// folder are read once for the whole copy: asking for all of them again
+// before every file made the copy slower and slower as the folder filled up.
+// What is about to be deleted is still checked on the phone first.
+func removeExistingPhoneFile(names *phoneNameIndex, parentId uint32, name string, remove func(objectId uint32) error) error {
+	objectId, found, err := names.find(parentId, name)
+	if err != nil || !found {
 		return err
 	}
 
-	if existing.IsDir {
+	current, isDir, err := names.readEntry(objectId)
+	if err != nil && !isGone(err) {
+		return send_to_js.FileObjectReadError{Err: err}
+	}
+	if err != nil || !strings.EqualFold(current, name) {
+		// deleted or renamed on the phone meanwhile: nothing to replace
+		names.forget(parentId, name)
+
+		return nil
+	}
+
+	if isDir {
 		return send_to_js.SendObjectFailedError{Err: fmt.Errorf("cannot replace a phone folder with a file")}
 	}
 	if transferCancelled() {
 		return send_to_js.TransferCancelledError{}
 	}
-	return dev.DeleteObject(existing.ObjectId)
+	if err := remove(objectId); err != nil && !isGone(err) {
+		return err
+	}
+	names.forget(parentId, name)
+
+	return nil
 }
 
 func sendObjectError(err error) error {
@@ -145,6 +159,7 @@ func uploadFilesCancellable(dev *mtp.Device, storageId uint32, sources []string,
 		return err
 	}
 
+	names := newPhoneNameIndex(dev, storageId)
 	var filesSent, bytesSent int64
 
 	for _, source := range sources {
@@ -214,7 +229,7 @@ func uploadFilesCancellable(dev *mtp.Device, storageId uint32, sources []string,
 			if !os.SameFile(fi, opened) || opened.Size() != fi.Size() {
 				return localReadError(fmt.Errorf("source changed before upload"))
 			}
-			if err := removeExistingPhoneFile(dev, storageId, parentId, name); err != nil {
+			if err := removeExistingPhoneFile(names, parentId, name, dev.DeleteObject); err != nil {
 				return err
 			}
 
@@ -252,6 +267,7 @@ func uploadFilesCancellable(dev *mtp.Device, storageId uint32, sources []string,
 			}
 
 			pInfo.FileInfo.ObjectId = objectId
+			names.add(parentId, name, objectId)
 
 			var prevSent int64
 
@@ -279,7 +295,8 @@ func uploadFilesCancellable(dev *mtp.Device, storageId uint32, sources []string,
 			pInfo.FilesSent = filesSent
 			pInfo.FilesSentProgress = mtpx.Percent(float32(filesSent), float32(pInfo.TotalFiles))
 
-			return nil
+			// this file counts too if the copy is cancelled right after it
+			return progressCb(&pInfo, nil)
 		})
 		if err != nil {
 			return err

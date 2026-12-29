@@ -28,7 +28,7 @@ func fakeNames(photos int) (*phoneNameIndex, *int) {
 	x := newPhoneNameIndex(nil, 1)
 	x.readHandles = func(id uint32) ([]uint32, error) { asked++; return children[id], nil }
 	x.readName = func(id uint32) (string, error) { asked++; return names[id], nil }
-	x.readIsDir = func(id uint32) (bool, error) { asked++; return id == dcim || id == camera, nil }
+	x.readEntry = func(id uint32) (string, bool, error) { asked++; return names[id], id == dcim || id == camera, nil }
 
 	return x, &asked
 }

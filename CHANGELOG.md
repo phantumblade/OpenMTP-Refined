@@ -23,6 +23,12 @@ Version 4.0.0 is the first release of the fork with its own version number.
   ("Operation in progress") until the check ended.
 - A phone that can't be read during the check is now reported, instead of
   being taken for an empty destination.
+- Copying many files to the phone no longer slows down as the folder fills up:
+  its names are read once per copy, instead of again before every file.
+- A cancelled copy reports all the files it copied: the last ones, just before
+  the stop, were left out of the count.
+- A copy cancelled and then started again is recorded when it ends, with its
+  notification: the Transfers panel kept showing it as cancelled.
 - In low windows the question about items already there has one scrollbar and
   a smaller hero; its buttons use the app's typeface, and its text no longer
   mentions "Continue" when nothing would be copied.

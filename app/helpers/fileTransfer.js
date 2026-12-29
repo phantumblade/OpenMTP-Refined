@@ -87,6 +87,32 @@ export function isTransferPhaseTerminal(phase) {
   ].includes(phase);
 }
 
+// True once each time a transfer ends. A copy started again after it was
+// cancelled or failed (Restart) keeps its session, and its next end counts.
+export function createTransferEndDetector() {
+  let endedSessionId = null;
+
+  return (progress) => {
+    if (!progress?.sessionId) {
+      return false;
+    }
+
+    if (!isTransferPhaseTerminal(progress.phase)) {
+      endedSessionId = null;
+
+      return false;
+    }
+
+    if (progress.sessionId === endedSessionId) {
+      return false;
+    }
+
+    endedSessionId = progress.sessionId;
+
+    return true;
+  };
+}
+
 export function normalizeTransferError(
   error,
   fallback = 'Unknown transfer error'

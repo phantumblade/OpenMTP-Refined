@@ -1,4 +1,4 @@
-import { isTransferPhaseTerminal, FILE_TRANSFER_PHASE } from './fileTransfer';
+import { createTransferEndDetector, FILE_TRANSFER_PHASE } from './fileTransfer';
 import {
   addTransferHistoryEntry,
   historyEntryFromProgress,
@@ -49,20 +49,14 @@ const notifyTransferEnded = (progress) => {
 
 // Records every transfer that ends in the history and notifies the user.
 export const observeTransfers = (store) => {
-  let recordedSessionId = null;
+  const hasJustEnded = createTransferEndDetector();
 
   return store.subscribe(() => {
     const progress = store.getState()?.Home?.fileTransfer?.progress;
 
-    if (
-      !progress?.sessionId ||
-      progress.sessionId === recordedSessionId ||
-      !isTransferPhaseTerminal(progress.phase)
-    ) {
+    if (!hasJustEnded(progress)) {
       return;
     }
-
-    recordedSessionId = progress.sessionId;
 
     try {
       addTransferHistoryEntry(historyEntryFromProgress(progress));

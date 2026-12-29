@@ -1,5 +1,6 @@
 const assert = require('assert');
 const {
+  createTransferEndDetector,
   createTransferSessionId,
   FILE_TRANSFER_PHASE,
   isCurrentTransfer,
@@ -189,6 +190,28 @@ function main() {
     isCurrentTransfer({ ...checking, startedAt: 2000 }, asked),
     false
   );
+
+  // cancelled, then started again with the same session: both ends count,
+  // each one once (history and notification)
+  const hasJustEnded = createTransferEndDetector();
+  const ends = [
+    [FILE_TRANSFER_PHASE.transferring, false],
+    [FILE_TRANSFER_PHASE.cancelled, true],
+    [FILE_TRANSFER_PHASE.cancelled, false],
+    [FILE_TRANSFER_PHASE.checking, false],
+    [FILE_TRANSFER_PHASE.transferring, false],
+    [FILE_TRANSFER_PHASE.completed, true],
+    [FILE_TRANSFER_PHASE.completed, false],
+  ];
+
+  ends.forEach(([phase, expected], i) => {
+    assert.strictEqual(
+      hasJustEnded({ sessionId: 'a', phase }),
+      expected,
+      `step ${i}`
+    );
+  });
+  assert.strictEqual(hasJustEnded(undefined), false);
 
   // eslint-disable-next-line no-console
   console.info(
