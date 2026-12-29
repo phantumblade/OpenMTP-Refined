@@ -3,9 +3,11 @@ import {
   PANE_FOOTER_HEIGHT,
   PANE_FOOTER_SPACE,
 } from './FileExplorerTableFooterRender';
-
-// height of the sticky "Sort by" bar at the top of the list
-const SORT_BAR_HEIGHT = 56;
+import {
+  blurredFiles,
+  blurredFilesActive,
+  SORT_BAR_HEIGHT,
+} from './FolderLoadingVeil';
 
 export const styles = (theme) => ({
   root: {
@@ -38,5 +40,8 @@ export const styles = (theme) => ({
     [`&.onHoverDropZone`]: {
       backgroundColor: theme.palette.fileDrop,
     },
+    ...blurredFiles,
+    '&$tableWrapperWaiting': blurredFilesActive,
   },
+  tableWrapperWaiting: {},
 });

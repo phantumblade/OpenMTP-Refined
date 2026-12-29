@@ -27,7 +27,6 @@ import { isKalamModeSupported } from '../../../helpers/binaries';
 import { getDeviceBrand, translate } from '../../../i18n';
 import AnimatedActionIcon from '../../../components/AnimatedActionIcon';
 import M3LoadingIndicator from '../../../components/m3/M3LoadingIndicator';
-import M3WavyProgress from '../../../components/m3/M3WavyProgress';
 import MaterialSymbol from '../../../components/m3/MaterialSymbol';
 import { isTransferPhaseActive } from '../../../helpers/fileTransfer';
 import { formatStorageSize, getDiskSpace } from '../../../helpers/diskSpace';
@@ -201,7 +200,6 @@ export default class ToolbarAreaPane extends PureComponent {
       toggleMtpStorageSelectionDialog,
       toggleMtpModeSelectionDialog,
       toolbarList,
-      isLoadedDirectoryLists,
       toggleDrawer,
       onDeleteConfirmDialog,
       onMtpStoragesListClick,
@@ -578,16 +576,6 @@ export default class ToolbarAreaPane extends PureComponent {
             </div>
           </Toolbar>
         </AppBar>
-        <div className={styles.loadingBarSlot}>
-          {(isMtp
-            ? mtpDevice?.isLoading ||
-              (mtpDevice?.isAvailable && !isLoadedDirectoryLists)
-            : !isLoadedDirectoryLists) && (
-            <div className={styles.loadingBar}>
-              <M3WavyProgress indeterminate aria-label={t('Loading…')} />
-            </div>
-          )}
-        </div>
       </div>
     );
   }

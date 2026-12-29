@@ -16,6 +16,7 @@ import { FILE_EXPLORER_DEFAULT_FOCUSSED_DEVICE_TYPE } from '../../../constants';
 import { FILE_EXPLORER_BODY_WRAPPER_ID } from '../../../constants/dom';
 import { DEVICE_TYPE } from '../../../enums';
 import FileExplorerSearchBar from './FileExplorerSearchBar';
+import FolderLoadingVeil from './FolderLoadingVeil';
 import {
   EMPTY_FILE_DATE_FILTER,
   filterFileNodesByDate,
@@ -25,6 +26,8 @@ import {
   getFileTypeOptions,
 } from '../../../helpers/fileTypeFilter';
 import { FILE_KIND_FILTER } from '../../../helpers/fileKindFilter';
+import { isFolderWaiting } from '../../../helpers/folderListing';
+import { translate } from '../../../i18n';
 
 class FileExplorerBodyRender extends PureComponent {
   constructor(props) {
@@ -44,9 +47,12 @@ class FileExplorerBodyRender extends PureComponent {
     };
     this.kindFilteredCache = null;
     this.filteredNodesCache = null;
+    // the last files shown: they stay, blurred, while a folder is opening
+    this.shownNodes = [];
   }
 
   componentDidMount() {
+    this.rememberShownNodes();
     this.accelerators();
     this.focusItem();
 
@@ -56,8 +62,18 @@ class FileExplorerBodyRender extends PureComponent {
   }
 
   componentDidUpdate(prevProps) {
-    const { currentBrowsePath, deviceType } = this.props;
+    const { currentBrowsePath, deviceType, directoryLists } = this.props;
     const { kindFilter } = this.state;
+
+    // the new folder starts from its top, not from where the previous was
+    if (
+      isFolderWaiting(prevProps.directoryLists[deviceType]) &&
+      !isFolderWaiting(directoryLists[deviceType])
+    ) {
+      this.fileExplorerBodyWrapper?.scrollTo?.({ top: 0, behavior: 'auto' });
+    }
+
+    this.rememberShownNodes();
 
     // another folder starts with everything shown: with "files only" its
     // sub-folders could not be opened
@@ -73,6 +89,14 @@ class FileExplorerBodyRender extends PureComponent {
   componentWillUnmount() {
     hotkeys.unbind(this.fileExplorerKeymapString);
   }
+
+  rememberShownNodes = () => {
+    const { deviceType, directoryLists } = this.props;
+
+    if (!isFolderWaiting(directoryLists[deviceType])) {
+      this.shownNodes = this.getFilteredNodes(directoryLists[deviceType].nodes);
+    }
+  };
 
   focusItem = () => {
     const { deviceType } = this.props;
@@ -527,7 +551,19 @@ class FileExplorerBodyRender extends PureComponent {
     } = this.props;
     const { directoryLists } = this.props;
     const { dateFilter, fileTypeFilter, kindFilter } = this.state;
-    const filteredDirectoryLists = this.getFilteredDirectoryLists();
+    const isWaiting =
+      deviceType === DEVICE_TYPE.mtp &&
+      Boolean(mtpDevice?.isAvailable) &&
+      isFolderWaiting(directoryLists[deviceType]);
+    const filteredDirectoryLists = isWaiting
+      ? {
+          ...directoryLists,
+          [deviceType]: {
+            ...directoryLists[deviceType],
+            nodes: this.shownNodes,
+          },
+        }
+      : this.getFilteredDirectoryLists();
 
     const _eventTarget = 'tableWrapperTarget';
 
@@ -576,6 +612,7 @@ class FileExplorerBodyRender extends PureComponent {
           id={this.fileExplorerBodyWrapperId}
           className={classNames(styles.tableWrapper, {
             [`onHoverDropZone`]: onHoverDropZoneActivate(deviceType),
+            [styles.tableWrapperWaiting]: isWaiting,
           })}
           onClick={this.handleEmptyAreaClick}
           onKeyDown={this.handleTableKeyDown}
@@ -602,6 +639,12 @@ class FileExplorerBodyRender extends PureComponent {
             onTableClick={this.handleTableClickVisible}
           />
         </div>
+        {deviceType === DEVICE_TYPE.mtp && (
+          <FolderLoadingVeil
+            active={isWaiting}
+            label={translate(appLanguage, 'Loading…')}
+          />
+        )}
         <FileExplorerTableFooterRender
           deviceType={deviceType}
           currentBrowsePath={currentBrowsePath}

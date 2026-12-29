@@ -4,7 +4,6 @@ import { withStyles } from '@material-ui/core/styles';
 import TableCell from '@material-ui/core/TableCell';
 import TableRow from '@material-ui/core/TableRow';
 import AngryFaceAnimation from '../../../components/m3/AngryFaceAnimation';
-import M3LoadingIndicator from '../../../components/m3/M3LoadingIndicator';
 import M3Button from '../../../components/m3/M3Button';
 import M3MorphingHero from '../../../components/m3/M3MorphingHero';
 import StableText from '../../../components/m3/StableText';
@@ -514,13 +513,7 @@ class FileExplorerTableBodyEmptyRender extends PureComponent {
           onContextMenu={(event) =>
             onContextMenuClick(event, {}, { ...tableData }, 'emptyRowTarget')
           }
-        >
-          {directoryLists[deviceType].loading && (
-            <div className={styles.folderLoading}>
-              <M3LoadingIndicator size={64} aria-label={t('Loading…')} />
-            </div>
-          )}
-        </TableCell>
+        />
       </TableRow>
     );
   }

@@ -2,6 +2,7 @@ const assert = require('assert');
 const {
   applyFolderUpdate,
   folderLoading,
+  isFolderWaiting,
   readPhoneFolder,
 } = require('../../app/helpers/folderListing');
 
@@ -125,6 +126,17 @@ async function main() {
   assert.strictEqual(abandoned.result, null);
   assert.deepStrictEqual(abandoned.shown, ['']);
   assert.strictEqual(left.calls(), 1);
+
+  // the previous files stay, blurred, only until the first new ones
+  assert.strictEqual(
+    isFolderWaiting({ loading: { read: 0, total: 0 }, nodes: [] }),
+    true
+  );
+  assert.strictEqual(
+    isFolderWaiting({ loading: { read: 1, total: 9 }, nodes: [{}] }),
+    false
+  );
+  assert.strictEqual(isFolderWaiting({ loading: null, nodes: [] }), false);
 
   // eslint-disable-next-line no-console
   console.info('Phone folder shown while it is read: ok');

@@ -303,18 +303,5 @@ export const styles = (theme) => {
       clip: 'rect(0 0 0 0)',
       whiteSpace: 'nowrap',
     },
-    // Thin, non-blocking progress bar under the pane toolbar.
-    loadingBarSlot: {
-      position: 'relative',
-      height: 0,
-      // above the search bar right below it (30), which used to cover it
-      zIndex: 31,
-    },
-    loadingBar: {
-      position: 'absolute',
-      top: 0,
-      left: 12,
-      right: 12,
-    },
   };
 };

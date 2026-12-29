@@ -19,6 +19,10 @@ export const applyFolderUpdate = (nodes, { reset, files }) =>
 export const folderLoading = ({ read, total }) =>
   read < total ? { read, total } : null;
 
+// a folder just opened, before its first files
+export const isFolderWaiting = (directoryList) =>
+  Boolean(directoryList?.loading) && directoryList.nodes.length === 0;
+
 /**
  * Reads a folder to the end. When the phone was needed for something else
  * meanwhile, it waits and goes on: what was read is kept by the phone side.

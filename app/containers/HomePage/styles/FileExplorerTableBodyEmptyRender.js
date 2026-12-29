@@ -30,17 +30,6 @@ export const styles = (theme) => {
       width: '100%',
       maxWidth: 0,
     },
-    // a folder just opened, before its first files: quick ones never show it
-    folderLoading: {
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: 'calc(100vh - 262px)',
-      color: m3.primary,
-      opacity: 0,
-      animation: '$folderLoadingIn 200ms ease-out 250ms forwards',
-    },
-    '@keyframes folderLoadingIn': { to: { opacity: 1 } },
     pane: {
       display: 'flex',
       justifyContent: 'center',

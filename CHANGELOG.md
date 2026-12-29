@@ -9,9 +9,9 @@ Version 4.0.0 is the first release of the fork with its own version number.
 
 ### Changed
 
-- Phone folders open at once and fill up while they are read, with the count
-  ("320 of 4500") and the loading bar, instead of showing the previous folder
-  until every file was known.
+- Phone folders open at once: the previous files blur behind a morphing shape
+  until the first new ones arrive, then the folder fills up while it is read,
+  with the count ("320 of 4500").
 - A folder already seen shows immediately, then is compared with the phone:
   only what is new is read. "Refresh" looks at every file again.
 - Opening another folder, copying or deleting stops the reading of the current
@@ -21,8 +21,6 @@ Version 4.0.0 is the first release of the fork with its own version number.
 
 ### Fixed
 
-- The loading bar under the toolbar is visible again: the search bar covered
-  it.
 - "Cancel" pressed while the destination is being checked now really stops the
   copy: it used to start anyway as soon as the check ended.
 - The question about items already there keeps "Cancel" and "Continue" in sight
